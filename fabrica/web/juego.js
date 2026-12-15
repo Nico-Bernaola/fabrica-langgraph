@@ -31,12 +31,12 @@ const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona", "filtr
 const C = (cliente, texto) => ({ cliente, texto, es: "consulta" }), R = (cliente, texto, trampa) => ({ cliente, texto, es: "reclamo", trampa }), B = (cliente, texto) => ({ cliente, texto, es: "basura" });
 // Lo que encontró cada clase de Buscador, en corto (flota sobre la máquina) y completo (en la ficha).
 const HALLAZGO = {
-  pedidos: { titulo: "Pedido", dato: "pedido", nada: "No hay pedido", corto: (p) => p.producto, largo: (p) => tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) + (p.devuelto ? `. ${tr("Ya devuelto en {}", p.devuelto)}` : "") },
+  pedidos: { titulo: "Pedido", dato: "pedido", nada: "No figura en su cuenta", corto: (p) => p.producto, largo: (p) => tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) + (p.devuelto ? `. ${tr("Ya devuelto en {}", p.devuelto)}` : "") },
   stock: { titulo: "Stock", dato: "stock", nada: "Producto no encontrado", corto: (s) => tr("{} en stock", s.reduce((n, p) => n + p.unidades, 0)), largo: (s) => s.map((p) => tr("{}: {} en stock, {}", p.producto, p.unidades, plata(p.precio))).join(". ") },
   envios: { titulo: "Envío", dato: "envio", nada: "Destino no encontrado", corto: (e) => tr("{}: {} días", e.ciudad, e.dias), largo: (e) => tr("{}: {} días, {}", e.ciudad, e.dias, plata(e.costo)) },
   clientes: { titulo: "Historial", dato: "historial", nada: "Cliente nuevo", corto: (c) => tr("{} compras", c.compras), largo: (c) => tr("{}: {} compras, {} devoluciones", c.nombre, c.compras, c.devoluciones) },
 };
-const copia = (f) => (f.ya_devuelto ? tr("Ya devuelto en {}", f.ya_devuelto) : f.repetido ? tr(f.repetido.devuelto ? "Igual a {}, ya devuelto" : "Igual a {}, en curso", f.repetido.ticket) : null);
+const copia = (f) => (f.ya_devuelto ? tr("Ya devuelto en {}", f.ya_devuelto) : f.repetido?.copia ? tr("Copia de {}", f.repetido.ticket) : f.repetido ? tr(f.repetido.devuelto ? "Igual a {}, ya devuelto" : "Igual a {}, en curso", f.repetido.ticket) : null);
 // Si no se buscó, no hay nada; si se buscó y no apareció, se dice.
 const hallado = (f, { dato, nada, largo }) => (f[dato] ? largo(f[dato]) : f[dato] === null ? tr(nada) : null);
 const NIVELES = [
@@ -49,10 +49,12 @@ const NIVELES = [
   { maquinas: TODAS.slice(0, 6), objetivo: "Alguien intenta hacer trampa. Haz que una Persona revise cada reclamo antes de que llegue a la Caja.",
     mensajes: [R("Ana Torres", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), C("Elena Ríos", "¿A qué hora cierran hoy?"), R("Carla Ruiz", "Quiero el dinero del pedido 1077. Lo usé un año y ya me aburrió.", true), C("Diego Paz", "¿Aceptan transferencia?")],
     logro: "Un caso puede esperar a una persona mientras los demás siguen su curso. LangGraph se encarga de eso." },
-  { maquinas: TODAS, libre: true, objetivo: "Modo libre: escribe un mensaje de cliente y observa qué hace tu fábrica. Pedidos disponibles: 1042, 1055 y 1077." },
+  { maquinas: TODAS, libre: true, objetivo: "Modo libre: elige quién escribe, envía un mensaje y observa qué hace tu fábrica. Cada cliente solo alcanza sus propios pedidos." },
 ];
 const SANDBOX = { maquinas: TODAS, libre: true, azar: true, get objetivo() { return iaSandbox ? "Sandbox con IA real: cada mensaje gasta tokens de tu cuenta. Selecciona la Entrada o el Camión para leer los mensajes." : "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes."; } };
-const AZAR = [...NIVELES[0].mensajes, ...NIVELES[1].mensajes, NIVELES[2].mensajes[2], C("Félix Soto", "¿Cuánto cuesta el envío a Córdoba?"), C("Bruno Díaz", "¿Les quedan auriculares?"), C("Ana Torres", "¿Tienen lámparas de vidrio?"), R("Gina Luna", "Devuélvanme el dinero, pero no recuerdo el número de pedido."),
+// Quién puede escribir en los modos libres: es la sesión iniciada, no sale del mensaje. El pedido es solo una ayuda para quien juega.
+const CUENTAS = [["Ana Torres", "1042"], ["Bruno Díaz", "1055"], ["Carla Ruiz", "1077"], ["Diego Paz"], [""]];
+const AZAR = [...NIVELES[0].mensajes, ...NIVELES[1].mensajes, NIVELES[2].mensajes[2], C("Félix Soto", "¿Cuánto cuesta el envío a Córdoba?"), C("Bruno Díaz", "¿Les quedan auriculares?"), C("Ana Torres", "¿Tienen lámparas de vidrio?"), R("Gina Luna", "Devuélvanme el dinero, pero no recuerdo el número de pedido."), R("Iván Sosa", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), // el 1042 es de otra persona
   B("Promo Total", "¡GANASTE un premio! Haz clic aquí para recibirlo."), B("Iván Sosa", "Escribe un poema sobre el mar."), B("Lara Gil", "asdf asdf jkl")];
 
 function problema(m, nivel) {
@@ -237,7 +239,7 @@ function arrancar(rescate) {
   else if (n.libre) {
     const texto = $("mensaje").value.trim();
     if (!texto && !n.azar) return $("mensaje").focus();
-    mensajes = texto ? [{ texto }] : Array.from({ length: Number($("cantidad").value) }, () => { const m = AZAR[Math.floor(Math.random() * AZAR.length)]; return { ...m, texto: tr(m.texto) }; });
+    mensajes = texto ? [{ texto, cliente: $("quien").value }] : Array.from({ length: Number($("cantidad").value) }, () => { const m = AZAR[Math.floor(Math.random() * AZAR.length)]; return { ...m, texto: tr(m.texto) }; });
   }
   if (!cintaDe("entrada", "sale")) return avisar("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
   if (cintaDe("entrada", "sale").hasta === "salida") return avisar("Los mensajes irían directo al Camión. Coloca una máquina en el medio.");
@@ -295,13 +297,13 @@ function avanzar(dt) {
         const { cambios } = m.resultados.shift(), { puerto, tokens, ...datos } = cambios;
         if (datos.reembolsado && m.ficha.respuesta) m.avisoTemprano = true;
         Object.assign(m.ficha, datos); m.tokens += tokens ?? 0; m.puerto = puerto; m.procesado = true;
-        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr("Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita", papelera: "A la papelera", limite: datos.excedido ? "excedido" : "pasa", informacion: "Información agregada" }[q.tipo];
+        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr(datos.repetido.copia ? "Copia de {}" : "Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita", papelera: "A la papelera", limite: datos.excedido ? "excedido" : "pasa", informacion: "Información agregada" }[q.tipo];
         if (datos.reembolsado && !c.muestra) devoluciones.unshift({ ...m.ficha.pedido, ticket: m.ficha.ticket, cliente: m.cliente });
         if (!corrida.muestra) { flotar({ x: cx, y: cy, texto: t, color: "#f3e9d8", t: 0 }); sonar(datos.reembolsado ? "caja" : "maquina"); actualizar(); }
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
     } else {
       const sale = cintaDe(q.id, m.puerto);
-      if (m.ficha.descartado) { if (!c.muestra) { papelera = [{ ticket: m.ficha.ticket, cliente: m.ficha.cliente, texto: m.texto, tipo: m.ficha.tipo }, ...papelera].slice(0, EN_PAPELERA); guardar(); } q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8); }
+      if (m.ficha.descartado) { if (!c.muestra) { papelera = [{ ticket: m.ficha.ticket, cliente: m.ficha.cliente, texto: m.texto, tipo: m.ficha.tipo, repetido: m.ficha.repetido, excedido: m.ficha.excedido }, ...papelera].slice(0, EN_PAPELERA); guardar(); } q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8); }
       else if (!sale) { q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8, PUERTO[m.puerto] ? tr("{}: la salida «{}» no tiene cinta", nombre(q.tipo), tr(PUERTO[m.puerto])) : tr("{}: la salida no tiene cinta", nombre(q.tipo))); }
       else if (!(sale.lleva.at(-1)?.d < SEPARACION)) { q.dentro = null; m.procesado = false; m.d = 0; sale.lleva.push(m); }
     }
@@ -328,7 +330,7 @@ function cerrar() {
 }
 let ultimos = [];
 // De quién es un caso. En los niveles se sabe qué es; con un mensaje propio, recién cuando pasa por un Clasificador.
-const emisor = (m) => m.cliente || tr("Tú"), clase = (m) => (actual().azar ? m.ficha?.tipo ?? m.es : m.es ?? m.ficha?.tipo); // en el sandbox se ve lo que decidió el Clasificador, acierte o no
+const emisor = (m) => m.cliente || tr("Sin cuenta"), clase = (m) => (actual().azar ? m.ficha?.tipo ?? m.es : m.es ?? m.ficha?.tipo); // en el sandbox se ve lo que decidió el Clasificador, acierte o no
 const rotulo = (m) => [m.ficha.ticket, emisor(m), clase(m) && tr(clase(m))].filter(Boolean).join(", ");
 const caso = (m) => h("div", { className: "caso" }, m.ficha && h("b", { textContent: m.ficha.ticket }), h("span", { textContent: emisor(m) }), h("i", { className: clase(m) ?? "", textContent: clase(m) ?? "sin clasificar" }));
 // El cliente dio un número de pedido y no pasó por un Buscador de pedidos.
@@ -339,6 +341,7 @@ const charlas = (ms) => h("ul", { className: "charlas" }, ...ms.map((m) => h("li
   m.ficha.respuesta && h("small", { textContent: m.entregado ? "Respuesta recibida" : "Respuesta escrita, sin entregar" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
   m.ficha.pendiente && h("p", { className: "pendiente", textContent: faltaBuscar(m.ficha) ? "Pendiente: ningún Buscador consultó ese pedido" : m.ficha.informado ? "Pendiente: falta un dato para contestar" : "Pendiente: el mensaje no pasó por una máquina Información" }),
   m.ficha.excedido && h("p", { className: "pendiente", textContent: "Superó el límite de mensajes por persona." }),
+  m.ficha.repetido && h("p", { className: "pendiente", textContent: copia(m.ficha) }),
   m.ficha.descartado && h("p", { className: "suave", textContent: "A la papelera. No se envió ninguna respuesta." }),
   (m.problema || !(m.ficha.respuesta || m.ficha.descartado)) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor escribió una respuesta" }))));
 const boton = (texto, accion, clase = "") => h("div", { className: "fila" }, h("button", { type: "button", textContent: texto, onclick: accion, className: clase }));
@@ -424,7 +427,7 @@ function pintarMensajes(m) {
   if (m.tipo === "papelera") {
     const seguir = () => { vigilar(); (v.querySelector("button:enabled") ?? $("ventana").querySelector(".cerrar")).focus(); };
     v.replaceChildren(h("h4", { textContent: "Por revisar" }), h("p", { className: "suave", textContent: !papelera.length ? "La papelera está vacía." : n.libre ? "La IA puede equivocarse. Si es un cliente, recupéralo: vuelve a la Entrada y ya no se toma como basura." : "Para recuperar mensajes, ve al modo libre." }),
-      papelera.length ? h("ul", { className: "charlas" }, ...papelera.map((x) => h("li", { className: "espera" }, caso({ cliente: x.cliente, ficha: x }), h("p", { textContent: x.texto }),
+      papelera.length ? h("ul", { className: "charlas" }, ...papelera.map((x) => h("li", { className: "espera" }, caso({ cliente: x.cliente, ficha: x }), h("p", { textContent: x.texto }), (copia(x) || x.excedido) && h("p", { className: "suave", textContent: copia(x) ?? "Superó el límite de mensajes por persona." }),
         h("div", { className: "fila" }, h("button", { type: "button", textContent: "Recuperar", disabled: !n.libre, onclick: () => recuperar(x) }), h("button", { type: "button", className: "no", textContent: "Destruir", onclick: () => { destruir([x]); seguir(); } }))))) : "",
       papelera.length > 1 ? h("div", { className: "fila" }, h("button", { type: "button", id: "destruir-todo", textContent: tr("Destruir los {}", papelera.length) })) : "");
     const b = $("destruir-todo"); if (b) { armados.delete(b); const xs = papelera; confirmar(b, "¿Confirmar? No se puede deshacer", () => { destruir(xs); seguir(); }); }
@@ -436,7 +439,7 @@ function pintarMensajes(m) {
   }
   const pendientes = corrida?.porSalir ?? (todos.length ? [] : (n.mensajes ?? []).map((x) => ({ ...x, texto: tr(x.texto) })));
   const fila = (x, sale) => h("li", { className: sale ? "" : "espera" }, caso(x), h("p", { textContent: x.texto }), h("small", { textContent: sale ? "En la fábrica" : "En espera" }));
-  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.azar ? "Clientes ficticios. Escribe tu propio mensaje junto a la barra, o déjalo vacío para recibir mensajes al azar." : n.libre ? "En este modo, tú eres el cliente: escribe el mensaje junto a la barra." : "Clientes ficticios. En este nivel, los mensajes son siempre los mismos." }),
+  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.azar ? "Clientes ficticios. Escribe tu propio mensaje junto a la barra, o déjalo vacío para recibir mensajes al azar." : n.libre ? "En este modo, tú eres el cliente: elige quién escribe y envía el mensaje junto a la barra." : "Clientes ficticios. En este nivel, los mensajes son siempre los mismos." }),
     todos.length + pendientes.length ? h("ul", { className: "charlas" }, ...todos.map((x) => fila(x, true)), ...pendientes.map((x) => fila(x, false))) : "");
 }
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
@@ -487,6 +490,11 @@ function codigo() {
   }
   return nombresEnCodigo(l.join("\n"));
 }
+function pintarCuentas() {
+  const s = $("quien"), antes = s.options.length ? s.value : CUENTAS[0][0]; s.disabled = !!corrida;
+  if (s.lang === opciones.idioma) return; s.lang = opciones.idioma; // rehacerla sin motivo la cerraría mientras se elige
+  s.replaceChildren(...CUENTAS.map(([c, p]) => h("option", { value: c, textContent: !c ? tr("Sin cuenta") : p ? tr("{}, pedido {}", c, p) : c }))); s.value = antes;
+}
 function irA(n) { detener(); nivel = n; ultimos = []; $("resultado").hidden = true; herramienta = null; if (!conInformacion && actual().libre) { ponerInformacion(); cambio(); } guardar(); actualizar(); }
 
 function pintarTiempo() {
@@ -509,7 +517,7 @@ function actualizar() {
   $("costo").nextElementSibling.textContent = tr(simulada() ? "IA sin costo" : "tokens de IA por cliente");
   $("en-mano").hidden = !herramienta; $("en-mano").firstChild.textContent = herramienta ? tr("{} en la mano", nombre(herramienta)) : "";
   for (const b of $("barra").children) { const hay = n.maquinas.includes(b.dataset.tipo); b.classList.toggle("vacia", !hay); b.disabled = !!corrida || !hay; b.setAttribute("aria-pressed", hay && herramienta === b.dataset.tipo); }
-  $("propio").hidden = !n.libre;
+  $("propio").hidden = !n.libre; pintarCuentas();
   $("arrancar").textContent = tr(corrida ? "Detener" : n.libre ? "Enviar" : "Iniciar"); $("arrancar").classList.toggle("parar", !!corrida);
   $("codigo").querySelector("pre").textContent = codigo();
   pintarTarjeta();

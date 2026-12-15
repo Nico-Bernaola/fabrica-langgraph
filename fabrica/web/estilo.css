@@ -84,7 +84,7 @@ select, #clave-form input { min-height: 44px; background: var(--hueco); border: 
 #clave-aviso { margin-top: 10px; padding: 9px 12px; border-left: 5px solid var(--rojo); background: var(--hueco); } #clave-aviso.bien { border-color: var(--verde); }
 details { margin-top: 14px; } summary { cursor: pointer; color: var(--suave); } details ul { padding: 8px 0 0 20px; display: grid; gap: 6px; }
 .peligro { background: #a03a28; box-shadow: inset 0 2px #d4705d, inset 0 -3px #641f13; }
-#propio { display: flex; gap: 12px; align-items: center; } #propio input { flex: 1; min-width: 120px; } #cuantos { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--suave); }
+#propio { display: flex; gap: 12px; align-items: center; } #propio input { flex: 1 1 120px; min-width: 120px; } #quien { flex: 0 1 190px; min-width: 110px; min-height: 46px; text-overflow: ellipsis; } #cuantos { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--suave); }
 /* Tamaño de la interfaz: --z se elige en Ajustes. Adentro de estos elementos, lo que viene medido de afuera se divide por --z. */
 header, footer, .panel, dialog, #menu > div, #idiomas, #camara, #cartel { zoom: var(--z, 1); }
 @media (max-width: 900px) { #menu { background: #171310d9; } #menu > div { margin-inline: auto; padding-inline: 20px; } }
@@ -141,7 +141,7 @@ ul.datos { list-style: none; display: grid; gap: 5px; } .datos li { display: fle
 /* Barra rápida: flota sobre el terreno */
 footer { position: fixed; inset: auto 0 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; padding: 6px 10px 10px; pointer-events: none; }
 .rapida, .mandos, #propio { pointer-events: auto; background: var(--chapa); border-radius: 4px; padding: 5px; box-shadow: inset 0 2px var(--luz), inset 0 -2px var(--sombra), 0 4px 16px #0008; }
-.rapida, #barra, .mandos { display: flex; gap: 3px; } .mandos { gap: 5px; } #propio { flex: 0 1 430px; gap: 8px; }
+.rapida, #barra, .mandos { display: flex; gap: 3px; } .mandos { gap: 5px; } #propio { flex: 0 1 560px; gap: 8px; }
 #barra button, .rapida .abrir-enciclopedia { position: relative; width: 46px; height: 46px; min-height: 0; padding: 0; display: grid; place-items: center; background: var(--hueco); box-shadow: inset 0 2px var(--sombra), inset 0 -2px var(--luz); }
 #barra button:hover:enabled, .rapida .abrir-enciclopedia:hover { background: #4a443d; } #barra button[aria-pressed=true] { background: var(--naranja); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; }
 .rapida kbd { position: absolute; left: 3px; top: 1px; z-index: 1; padding: 0; background: none; box-shadow: none; font-size: 12px; line-height: 1.2; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
@@ -154,7 +154,7 @@ footer { position: fixed; inset: auto 0 0; z-index: 1; display: flex; flex-wrap:
 kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: center; border-radius: 3px; background: var(--luz); box-shadow: inset 0 -2px #37332f; font: 700 14px/1.4 Overpass, sans-serif; color: var(--texto); }
 .casillas .bloqueada { color: var(--suave); } .casillas .bloqueada canvas { filter: grayscale(1) brightness(.5); } .casillas .bloqueada[aria-current] { color: var(--tinta); }
 #enc-ayuda { flex: none; font-size: 15px; } .controles { margin: 0; } .controles .tabla { margin-top: 8px; } .controles summary { color: inherit; font-size: 18px; font-weight: 700; }
-@media (max-width: 700px) { #barra .vacia, #enc-ayuda { display: none; } #propio { order: -1; flex-basis: 100%; } }
+@media (max-width: 700px) { #barra .vacia, #enc-ayuda { display: none; } #propio { order: -1; flex-basis: 100%; flex-wrap: wrap; } #quien { flex: 1 1 130px; } #propio #mensaje { order: 1; flex-basis: 100%; } }
 
 /* Un caso: ticket, cliente y tipo */
 .caso { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; } .caso b, #resultado li .caso b { display: inline; font-family: "Overpass Mono", monospace; color: var(--crema); }

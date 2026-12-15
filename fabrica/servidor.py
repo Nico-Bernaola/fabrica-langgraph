@@ -26,7 +26,7 @@ import claves
 import compresor
 import entrada_openrouter
 from claves import Conexion, FaltaClave
-from fabrica.maquinas import CUPO, TIPOS, construir
+from fabrica.maquinas import CUPO, TIPOS, construir, olvidar
 from modelo import probar
 from proveedores import PROVEEDORES, duenio_de, es_local, url_valida
 
@@ -111,7 +111,7 @@ class Envio(BaseModel):
     cintas: list[Cinta] = Field(max_length=80)
     dia: str = Field("", max_length=40)  # los casos del mismo día comparten memoria
     ticket: str = Field("", max_length=12)
-    cliente: str = Field("", max_length=60)
+    cliente: str = Field("", max_length=60)  # imita la sesión iniciada. En un servicio real lo pone el servidor, no el navegador
     mensaje: str = Field(min_length=1, max_length=400)
     negocio: str = Field("", max_length=1500)
     negocio_incluido: bool = False  # niveles sin la máquina Información: el mensaje ya entra con ella
@@ -174,6 +174,9 @@ def correr(grafo, entrada, hilo: str):
                 yield json.dumps({"tipo": "sale", "maquina": maquina, "cambios": cambios}, ensure_ascii=False) + "\n"
         yield json.dumps({"tipo": "fin"}) + "\n"
     except Exception as error:
+        estado = grafo.get_state(config).values
+        if estado.get("ticket"):
+            olvidar(grafo.store, estado["ticket"])
         # Los errores de clave no se registran enteros: pueden traer parte de ella.
         if not (isinstance(error, (GraphRecursionError, FaltaClave)) or clave_rechazada(error)):
             registro.error("Falló un mensaje: %s", type(error).__name__, exc_info=error)

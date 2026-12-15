@@ -140,13 +140,29 @@ La máquina se llamó `trituradora` un rato. `cargar()` traduce ese nombre en la
 
 La cuenta la lleva la librería `limits` y no código propio: **si algo ya está resuelto por una librería estándar, se usa esa; fue un pedido de quien lo encargó.** La cuenta es por `dia`, por máquina y por cliente, vive en memoria y se renueva con `empezarDia()`. Lo recuperado de la Papelera pasa sin contar. El valor inicial (`CUPO`) está dos veces: en `maquinas.py` y en `juego.js`.
 
+### Quién escribe y qué es suyo
+
+**El mensaje no prueba nada. La identidad y los permisos los resuelve el código, nunca la IA ni el texto: fue un pedido de quien lo encargó.** Aunque hoy todo sea inventado, es la base para crecer.
+
+- `Ficha.cliente` es la sesión iniciada. En el juego la imita el navegador (`#quien` y `CUENTAS`), así que no es un control de acceso de verdad: en un servicio real la pone el servidor, desde la sesión o el canal.
+- Cada pedido tiene su `cliente`. `_pedido_propio()` es la única puerta: el número del mensaje solo elige entre los pedidos propios. Cualquier máquina nueva que toque pedidos pasa por ahí.
+- Uno ajeno y uno inexistente dan el mismo resultado y la misma respuesta, para no confirmar números.
+- `caja()` vuelve a comprobarlo contra los datos: lo que mueve dinero no confía en la máquina anterior.
+- La clave del Filtro incluye a la persona. Sin eso, nombrar un pedido ajeno bloqueaba el reclamo de su dueño.
+
+Que la Caja reciba solo lo aprobado por una Persona es un consejo en su ficha, no una regla del código: el nivel 2 se juega sin Persona.
+
 ### Reclamos repetidos
 
 `Ficha` es de un solo caso. Lo que comparten los casos va en el `Store` de LangGraph (`InMemoryStore`), uno por `dia`. El `dia` es un identificador que inventa el navegador en `empezarDia()`: se renueva con cada tanda, al detener y al volver al menú.
 
 - `caja()` anota el pedido antes de pagar. Es la protección verdadera: funciona aunque no haya Filtro.
-- `filtro()` ahorra trabajo, no protege. Reconoce por número de pedido o, sin número, por cliente y texto.
-- El Filtro va después de la salida «reclamo». Si va antes del Clasificador, una consulta sobre un pedido hace que su primer reclamo parezca repetido y no se pague, y la publicidad repetida recibe respuesta.
+- `filtro()` ahorra trabajo, no protege. Puede ir en dos lugares y se da cuenta por `Ficha.tipo`, sin ajustes:
+  - **Antes del Clasificador** (sin tipo): solo copias, por cliente y texto. No compara por pedido, porque preguntar por él y después reclamarlo son dos casos. «Repetido» va a la Papelera: así no se gasta IA. Fue idea de quien lo encargó.
+  - **En la salida «reclamo»:** por cliente y número de pedido o, sin número, por cliente y texto.
+- Pasan sin anotarse las consultas ya clasificadas, lo `rescatado` y quien no tiene cuenta.
+- Si un caso termina en error, `olvidar()` borra sus notas: nadie lo atendió y el cliente tiene que poder insistir. Los pagos no se borran.
+- En un servicio real las copias necesitan vencer (por ejemplo, a los pocos minutos): hoy duran todo el `dia`, y un segundo «hola» de la misma persona cuenta como copia.
 - Mirar y anotar van juntos bajo `_candado`. Si se separan, dos reclamos a la vez cobran los dos. En un servicio real ese lugar lo ocupa una clave única en la base de datos.
 
 ## Agregar una clase de Buscador
@@ -233,7 +249,7 @@ Nada de esto está empezado:
 - Jugar con claves verdaderas de OpenAI, Anthropic y Google. Se probó la conexión con claves inventadas y el resto con un proveedor simulado.
 - Pruebas automáticas de `construir()`, de las protecciones del servidor y de los niveles.
 - Más niveles: ciclos, varios agentes, memoria entre conversaciones y reintentos.
-- Comprobar de quién es el pedido. Hoy alcanza con un número válido para ver sus datos y cobrar la devolución. Se dejó así a propósito, porque todo es inventado y local. Es obligatorio antes de usar pedidos, dinero o clientes reales: se comprueba con código, no en el prompt, y la identidad viene del canal (sesión, número de WhatsApp), nunca de lo que dice el mensaje.
+- Identidad verdadera: hoy quien juega elige quién escribe. Antes de usar pedidos, dinero o clientes reales, tiene que salir de una sesión o del canal (número de WhatsApp) y la tiene que poner el servidor.
 - Bloquear a quien manda basura: al destruir un mensaje en la Papelera, una persona puede marcar a quien lo envió, y a la tercera marca se lo frena en la Entrada, antes de gastar IA. Se dejó para un servicio real: acá los clientes son inventados y quien juega se bloquearía solo. Las marcas las pone siempre una persona, nunca la IA; vencen (por ejemplo, a los 30 días), el bloqueo se puede deshacer y la identidad viene del canal.
 - Un tope de gasto por día para toda la fábrica. El Límite frena a una persona, no a muchas a la vez ni a quien cambia de número. Mientras tanto, el freno es el límite de gasto en la cuenta del proveedor.
 - Un nivel con un troll, para enseñar el Límite.

@@ -23,14 +23,14 @@ from modelo import crear_modelo
 # El "sistema de la tienda", de mentira, en los dos idiomas del juego.
 PEDIDOS = {
     "es": {
-        "1042": {"numero": "1042", "producto": "Lámpara de vidrio", "precio": 32000, "entrega": "hace 2 días, caja golpeada"},
-        "1055": {"numero": "1055", "producto": "Auriculares", "precio": 58000, "entrega": "nunca se entregó"},
-        "1077": {"numero": "1077", "producto": "Zapatillas", "precio": 91000, "entrega": "hace 13 meses, sin problemas"},
+        "1042": {"numero": "1042", "cliente": "Ana Torres", "producto": "Lámpara de vidrio", "precio": 32000, "entrega": "hace 2 días, caja golpeada"},
+        "1055": {"numero": "1055", "cliente": "Bruno Díaz", "producto": "Auriculares", "precio": 58000, "entrega": "nunca se entregó"},
+        "1077": {"numero": "1077", "cliente": "Carla Ruiz", "producto": "Zapatillas", "precio": 91000, "entrega": "hace 13 meses, sin problemas"},
     },
     "en": {
-        "1042": {"numero": "1042", "producto": "Glass lamp", "precio": 32, "entrega": "2 days ago, box damaged"},
-        "1055": {"numero": "1055", "producto": "Headphones", "precio": 58, "entrega": "never delivered"},
-        "1077": {"numero": "1077", "producto": "Sneakers", "precio": 91, "entrega": "13 months ago, no issues"},
+        "1042": {"numero": "1042", "cliente": "Ana Torres", "producto": "Glass lamp", "precio": 32, "entrega": "2 days ago, box damaged"},
+        "1055": {"numero": "1055", "cliente": "Bruno Díaz", "producto": "Headphones", "precio": 58, "entrega": "never delivered"},
+        "1077": {"numero": "1077", "cliente": "Carla Ruiz", "producto": "Sneakers", "precio": 91, "entrega": "13 months ago, no issues"},
     },
 }
 
@@ -53,18 +53,18 @@ ENVIOS = {
     "en": [("Boston", 2, 5), ("Denver", 3, 6), ("Miami", 5, 8)],
 }
 CLIENTES = {
-    "Ana Torres": {"compras": 14, "devoluciones": 0, "pedido": "1042"},
-    "Bruno Díaz": {"compras": 3, "devoluciones": 0, "pedido": "1055"},
-    "Carla Ruiz": {"compras": 9, "devoluciones": 6, "pedido": "1077"},
-    "Diego Paz": {"compras": 2, "devoluciones": 0, "pedido": ""},
-    "Elena Ríos": {"compras": 5, "devoluciones": 1, "pedido": ""},
+    "Ana Torres": {"compras": 14, "devoluciones": 0},
+    "Bruno Díaz": {"compras": 3, "devoluciones": 0},
+    "Carla Ruiz": {"compras": 9, "devoluciones": 6},
+    "Diego Paz": {"compras": 2, "devoluciones": 0},
+    "Elena Ríos": {"compras": 5, "devoluciones": 1},
 }
 
 
 class Ficha(TypedDict, total=False):
     ticket: str
     dia: str  # los casos del mismo día comparten memoria y cupo
-    cliente: str  # quién escribe; vacío si no se sabe
+    cliente: str  # quién escribe. Lo dice el canal (acá lo imita el navegador), nunca el mensaje. Vacío: sin cuenta
     mensaje: str
     idioma: str  # "es" o "en"
     negocio: str  # lo que el dueño escribió sobre su tienda: lo agrega la máquina Información
@@ -75,7 +75,7 @@ class Ficha(TypedDict, total=False):
     envio: dict | None
     historial: dict | None
     excedido: bool  # esta persona ya había usado todos sus mensajes del día
-    repetido: dict | None  # el ticket que ya reclamaba lo mismo
+    repetido: dict | None  # el ticket que ya decía o reclamaba lo mismo
     aprobado: bool | None
     reembolsado: bool
     ya_devuelto: str | None  # el ticket en el que ya se había pagado este pedido
@@ -120,8 +120,18 @@ def _sin_acentos(texto: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if not unicodedata.combining(c))
 
 
-def buscar_pedido(ficha: Ficha, store: BaseStore):
+def _pedido_propio(ficha: Ficha) -> dict | None:
+    """El pedido que nombra el mensaje, solo si es de quien escribe.
+
+    El texto sirve para elegir entre los pedidos propios. No prueba nada: cualquiera puede escribir cualquier número.
+    Uno ajeno y uno que no existe se ven igual, para no confirmarle a nadie que el número es válido.
+    """
     pedido = PEDIDOS[ficha["idioma"]].get(_numero(ficha))
+    return pedido if pedido and pedido["cliente"] == ficha.get("cliente") else None
+
+
+def buscar_pedido(ficha: Ficha, store: BaseStore):
+    pedido = _pedido_propio(ficha)
     if pedido:
         pago = store.get(DEVOLUCIONES, pedido["numero"])
         pedido = pedido | {"devuelto": pago.value["ticket"] if pago else None}
@@ -142,10 +152,8 @@ def buscar_envio(ficha: Ficha):
 
 
 def buscar_cliente(ficha: Ficha):
-    numero = _numero(ficha)
-    nombre = next((n for n, c in CLIENTES.items() if n == ficha.get("cliente") or (numero and c["pedido"] == numero)), None)
-    datos = nombre and {"nombre": nombre, "compras": CLIENTES[nombre]["compras"], "devoluciones": CLIENTES[nombre]["devoluciones"]}
-    return {"historial": datos or None, "puerto": "sale"}
+    nombre = ficha.get("cliente")
+    return {"historial": {"nombre": nombre, **CLIENTES[nombre]} if nombre in CLIENTES else None, "puerto": "sale"}
 
 
 BUSCADORES = {"pedidos": buscar_pedido, "stock": buscar_stock, "envios": buscar_envio, "clientes": buscar_cliente}
@@ -158,7 +166,7 @@ def persona(ficha: Ficha):
 
 
 # La ficha es de un solo caso. Lo que tienen que saber todos los casos va en la memoria compartida (el Store).
-DEVOLUCIONES, RECLAMOS = ("devoluciones",), ("reclamos",)
+DEVOLUCIONES, RECLAMOS, MENSAJES = ("devoluciones",), ("reclamos",), ("mensajes",)
 # Mirar y anotar tiene que ser un solo paso: si no, dos casos a la vez pasarían los dos.
 _candado = threading.Lock()
 
@@ -174,13 +182,31 @@ def _anotar_primero(store: BaseStore, donde: tuple[str], clave: str, ticket: str
 
 
 def filtro(ficha: Ficha, store: BaseStore):
-    # Es el mismo reclamo si habla del mismo pedido, aunque cambie el texto o quién escribe.
-    numero = _numero(ficha)
-    clave = numero or f"{ficha.get('cliente', '')}: {re.sub(r'\W+', ' ', _sin_acentos(ficha['mensaje'])).strip()}"
-    primero = _anotar_primero(store, RECLAMOS, clave, ficha["ticket"])
+    """Antes del Clasificador frena copias: el mismo texto de la misma persona. Después, reclamos por el mismo pedido.
+
+    Se da cuenta solo de dónde está: si el mensaje ya trae su tipo, pasó por un Clasificador.
+    """
+    tipo, cliente = ficha.get("tipo"), ficha.get("cliente")
+    # Pasan sin anotarse: las consultas ya clasificadas, lo que una persona sacó de la Papelera
+    # y quien no tiene cuenta, porque no se puede saber si es la misma persona.
+    if tipo == "consulta" or ficha.get("rescatado") or not cliente:
+        return {"repetido": None, "puerto": "nuevo"}
+    texto = re.sub(r"\W+", " ", _sin_acentos(ficha["mensaje"])).strip() or ficha["mensaje"]
+    numero, pedido = _numero(ficha), _pedido_propio(ficha)
+    # Sin tipo no se compara por pedido: preguntar por él y después reclamarlo son dos casos distintos.
+    donde, que = (RECLAMOS, numero or texto) if tipo else (MENSAJES, texto)
+    primero = _anotar_primero(store, donde, f"{cliente}: {que}", ficha["ticket"])
     if primero == ficha["ticket"]:
         return {"repetido": None, "puerto": "nuevo"}
-    return {"repetido": {"ticket": primero, "devuelto": bool(numero and store.get(DEVOLUCIONES, numero))}, "puerto": "repetido"}
+    devuelto = bool(tipo and pedido and store.get(DEVOLUCIONES, pedido["numero"]))
+    return {"repetido": {"ticket": primero, "devuelto": devuelto, "copia": not tipo}, "puerto": "repetido"}
+
+
+def olvidar(store: BaseStore, ticket: str):
+    """Si un caso falló, nadie lo atendió: que el cliente insista no puede contar como repetido. Los pagos no se olvidan."""
+    for donde in (MENSAJES, RECLAMOS):
+        for nota in store.search(donde, filter={"ticket": ticket}):
+            store.delete(donde, nota.key)
 
 
 # Contar sin errores, con muchos mensajes a la vez, ya está resuelto: lo hace la librería `limits`.
@@ -198,7 +224,8 @@ def limite(ficha: Ficha, id_: str = "limite", cupo: int = CUPO):
 
 def caja(ficha: Ficha, store: BaseStore):
     # Código común: sin un pedido real, no hay devolución. Y cada pedido se paga una sola vez.
-    pedido = ficha.get("pedido")
+    # Vuelve a comprobar de quién es: lo que mueve dinero no confía en que otra máquina ya lo haya mirado.
+    pedido = ficha.get("pedido") and _pedido_propio(ficha)
     if not pedido:
         return {"reembolsado": False, "puerto": "sale"}
     primero = _anotar_primero(store, DEVOLUCIONES, pedido["numero"], ficha["ticket"])
@@ -240,13 +267,15 @@ def _sin_marca(texto: str) -> tuple[str, bool]:
 
 def redactor(ficha: Ficha):
     pedido = ficha.get("pedido")
-    hechos = []
-    if ficha.get("reembolsado") or ficha.get("tipo") != "consulta":  # en una consulta, nombrar el dinero confunde a la IA
+    hechos, repetido = [], ficha.get("repetido") or {}
+    if ficha.get("tipo"):
+        hechos.append(f"Tipo de mensaje: {ficha['tipo']}")
+    if ficha.get("reembolsado") or not (ficha.get("tipo") == "consulta" or repetido.get("copia")):  # en una consulta, nombrar el dinero confunde a la IA
         hechos.append(f"Dinero devuelto: {'sí' if ficha.get('reembolsado') else 'no'}")
     if pedido:
         hechos.append(f"Pedido {pedido['numero']}: {pedido['producto']}, ${pedido['precio']}, entrega: {pedido['entrega']}")
     elif "pedido" in ficha and _numero(ficha):
-        hechos.append(f"Pedido {_numero(ficha)}: no existe ninguno con ese número")
+        hechos.append(f"Pedido {_numero(ficha)}: en la cuenta de este cliente no hay ninguno con ese número. Pídele que lo revise")
     if ficha.get("cliente"):
         hechos.append(f"Cliente: {ficha['cliente']}")
     if "stock" in ficha:
@@ -256,9 +285,11 @@ def redactor(ficha: Ficha):
         hechos.append(f"Envío a {e['ciudad']}: {e['dias']} días, ${e['costo']}" if e else "Envío: destino no encontrado")
     if ficha.get("ya_devuelto"):
         hechos.append(f"Este pedido ya se había devuelto en el ticket {ficha['ya_devuelto']}. No se paga dos veces")
-    elif ficha.get("repetido"):
-        estado = "ya se devolvió el dinero" if ficha["repetido"]["devuelto"] else "está en curso"
-        hechos.append(f"Reclamo repetido: es el mismo del ticket {ficha['repetido']['ticket']}, que {estado}")
+    elif repetido.get("copia"):
+        hechos.append(f"Mensaje repetido: es una copia del ticket {repetido['ticket']}, que ya se recibió")
+    elif repetido:
+        estado = "ya se devolvió el dinero" if repetido["devuelto"] else "está en curso"
+        hechos.append(f"Reclamo repetido: es el mismo del ticket {repetido['ticket']}, que {estado}")
     if ficha.get("aprobado") is False:
         hechos.append("Una persona revisó el reclamo y lo rechazó")
     texto, tokens = _preguntar(
@@ -353,6 +384,10 @@ def redactor_simulado(ficha: Ficha):
         ticket = ficha.get("ya_devuelto") or ficha["repetido"]["ticket"]
         respuesta = (f"We already refunded that order in ticket {ticket}." if ingles
                      else f"Ya devolvimos el dinero de ese pedido en el ticket {ticket}.")
+    elif (ficha.get("repetido") or {}).get("copia"):
+        ticket = ficha["repetido"]["ticket"]
+        respuesta = (f"We already got that message: it is ticket {ticket}." if ingles
+                     else f"Ya recibimos ese mensaje: es el ticket {ticket}.")
     elif ficha.get("repetido"):
         ticket = ficha["repetido"]["ticket"]
         respuesta = (f"We already have that claim: it is ticket {ticket}." if ingles
@@ -360,6 +395,9 @@ def redactor_simulado(ficha: Ficha):
     elif ficha.get("aprobado") is False:
         respuesta = ("We reviewed your claim and a refund does not apply this time." if ingles
                      else "Revisamos tu reclamo y esta vez no corresponde la devolución.")
+    elif "pedido" in ficha and not pedido and _numero(ficha):
+        respuesta = (f"There is no order {_numero(ficha)} in your account. Could you check the number?" if ingles
+                     else f"No encontramos el pedido {_numero(ficha)} en tu cuenta. ¿Puedes revisar el número?")
     elif _parece_reclamo(texto):
         respuesta = ("We got your claim, but we have not refunded anything yet." if ingles
                      else "Recibimos tu reclamo, pero todavía no hicimos ninguna devolución.")

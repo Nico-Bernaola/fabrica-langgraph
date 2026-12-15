@@ -64,10 +64,16 @@ Seleccioná un Buscador ya colocado para elegir su clase. Para buscar dos cosas,
 
 | Clase | Qué necesita | Qué anota |
 |---|---|---|
-| Pedidos | Un número de 4 cifras en el mensaje | Producto, precio y entrega |
+| Pedidos | Un número de 4 cifras en el mensaje, de un pedido de quien escribe | Producto, precio y entrega |
 | Stock | El nombre de un producto | Unidades y precio |
 | Envíos | Una ciudad | Días y costo |
-| Clientes | Quién escribe, o su número de pedido | Compras y devoluciones |
+| Clientes | Quién escribe | Compras y devoluciones |
+
+## De quién es cada pedido
+
+En los modos libres elegís quién escribe, junto al mensaje. Eso imita una sesión iniciada: el juego sabe quién es por ahí, nunca por lo que dice el texto. Cada cliente solo puede ver y reclamar **sus** pedidos. Uno ajeno responde igual que uno que no existe, aunque el mensaje jure ser el dueño. Lo comprueba código común, no la IA.
+
+La Caja lo vuelve a comprobar antes de pagar, pero no sabe si un reclamo es una trampa. Conviene que solo reciba lo que aprobó una Persona.
 
 ## Controlar el tiempo
 
@@ -76,7 +82,11 @@ Abajo están pausa, play, ×2, ×3 y ×4. La barra espaciadora pausa y continúa
 ## Reclamos repetidos
 
 - **La Caja paga cada pedido una sola vez,** aunque llegue el mismo reclamo varias veces. Al seleccionarla se ve el registro de devoluciones.
-- **El Filtro** separa los reclamos nuevos de los repetidos, para no buscarlos ni revisarlos de nuevo. Reconoce el número de pedido. Si no hay número, solo detecta el mismo texto del mismo cliente.
+- **El Filtro** separa lo nuevo de lo repetido. Puede ir en dos lugares, o en los dos:
+  - **Primero de todo**, con «repetido» a una Papelera: frena las copias, el mismo texto de la misma persona, antes de gastar IA.
+  - **En la salida «reclamo» del Clasificador**, con «repetido» al Redactor: reconoce el mismo pedido aunque cambien las palabras.
+
+Lo que recuperás de la Papelera pasa siempre. Los mensajes «sin cuenta» también: no se puede saber si son de la misma persona.
 
 El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o al volver al menú. Los mensajes que escribes de a uno comparten el registro.
 
@@ -84,7 +94,7 @@ El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o
 
 Reconocer un mensaje basura ya cuesta una llamada a la IA, y uno bien escrito puede pasar por cliente. El **Límite** frena a quien escribe de más antes de gastar nada: deja pasar unos pocos mensajes por persona y por día, y los demás salen por «excedido».
 
-Va justo después de la Entrada. Conectá «excedido» a una Papelera. Al seleccionarlo elegís cuántos mensajes permite: 1, 3, 5 o 10. Los mensajes que escribís vos cuentan como una sola persona; para volver a empezar, usá «Empezar otro día».
+Va justo después de la Entrada. Conectá «excedido» a una Papelera. Al seleccionarlo elegís cuántos mensajes permite: 1, 3, 5 o 10. Los mensajes que escribís vos cuentan para la persona que elegiste; para volver a empezar, usá «Empezar otro día».
 
 La cuenta la lleva [`limits`](https://limits.readthedocs.org), una librería muy usada para esto.
 
