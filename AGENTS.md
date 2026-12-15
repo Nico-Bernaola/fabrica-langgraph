@@ -108,6 +108,15 @@ Límite conocido: un programa malicioso con el mismo usuario puede pedirle la cl
 
 `pausa` y `velocidad` viven en `juego.js` y solo frenan la animación: lo que el servidor ya empezó, termina igual. Con `pausa` no corre `avanzar()`, pero la cámara, las ventanas y la decisión de la Persona siguen andando. Ningún panel se cierra solo ni por tocar el terreno: fue un pedido de quien lo encargó. La única excepción, también a pedido, es `#aviso-ia`.
 
+### Cintas
+
+Las tiende quien juega: fue un pedido de quien lo encargó, porque el trazado automático daba vueltas feas. Cada cinta guarda su recorrido en `casillas`. Las partidas viejas no lo tienen y se trazan solas al cargar.
+
+- `tender()` sigue la mano, pero la alisa: `camino()` abarata las casillas por donde pasó y encarece los giros. Soltar fija lo tendido, así que una forma rara se arma de a tramos. Volver sobre la cinta la acorta.
+- Sin `hasta`, está a medio tender: se ve y se puede continuar desde la punta, pero no viaja al servidor. Para saber si una salida está conectada se usa `llega()`, no `cintaDe()`. Un mensaje que entra ahí se pierde al final; con «basura» ni entra, porque para el Clasificador esa salida no existe.
+- A mano, dos cintas no se cruzan: chocan. `rutear()` rehace solo las que una máquina cortó o tapó, y ahí sí permite cruces: mover una máquina nunca desconecta la fábrica.
+- Se entra por las tres casillas de cada lado (`bocas()`), y también por la derecha en las máquinas sin salidas. Con una sola entrada por lado volvían las curvas.
+
 ### Qué se muestra primero
 
 En todo panel con un mensaje van arriba, y sin scroll, quién escribe, qué dijo y la respuesta. Después, solo los datos que ya tiene: nada de filas «sin datos». Lo arma `ficha()`. En la ventana de una máquina, lo que tiene adentro va antes que su explicación.
@@ -230,6 +239,7 @@ Al resolver un problema, anotarlo ahí en el mismo momento, con el formato y el 
 
 - Con la pestaña oculta el navegador no dibuja. La simulación sigue con un `setInterval`.
 - Dibujar todo en cada cuadro era lento sin placa de video. Hay dos lienzos: `#fondo` (quieto, se rehace solo si cambia `firma`) y `#lienzo` (lo que se mueve). Las máquinas paradas se reutilizan ya dibujadas.
+- Al arrastrar una máquina, las cintas se rehacen siempre desde el trazado que tenían al empezar (`arrastre.cintas`). Si se parte del paso anterior, cada cinta que la máquina roza queda deformada.
 - El buscador de cintas (`camino()`) permite doblar en la última casilla. Si se le exige llegar derecho, con una sola casilla libre entre máquinas da vueltas raras.
 - El terreno es más grande que la pantalla (`CAMPO`) y la cámara está en `camara`. Para pasar de pantalla a terreno se usa siempre `vista`. Mientras `camara.auto` sea verdadero, la fábrica se encuadra sola.
 - Los nombres de las salidas se dibujan después de todas las máquinas, o la de al lado los tapa.

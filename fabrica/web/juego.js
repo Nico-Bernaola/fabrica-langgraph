@@ -99,9 +99,12 @@ const negocio = () => opciones.negocio || tr(NEGOCIO);
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);
 const cintaDe = (id, puerto) => cintas.find((c) => c.desde === id && c.puerto === puerto);
+// Una cinta a medio tender no tiene `hasta`: se ve, pero para la fábrica es como si no estuviera.
+const llega = (id, puerto) => !!cintaDe(id, puerto)?.hasta;
+const plana = ({ desde, puerto, hasta, casillas }) => ({ desde, puerto, hasta, casillas });
 
 function guardar() {
-  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, cupo }) => ({ id, tipo, x, y, clase, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados, papelera, conInformacion }));
+  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, cupo }) => ({ id, tipo, x, y, clase, cupo })), cintas: cintas.map(plana), numero, nivel, pasados, papelera, conInformacion }));
 }
 function cargar() {
   try {
@@ -145,48 +148,73 @@ function sacar(cola) {
   let i = 0; for (;;) { let h = 2 * i + 1; if (h >= cola.length) break; if (h + 1 < cola.length && cola[h + 1][0] < cola[h][0]) h++; if (cola[h][0] >= x[0]) break; cola[i] = cola[h]; i = h; }
   cola[i] = x; return primero;
 }
-// Busca el camino más corto que esquive las máquinas y, si puede, las otras cintas.
-function camino(desde, puerto, hasta, ocupadas) {
-  const tapado = new Set();
-  for (const m of maquinas) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) tapado.add(`${m.x + i},${m.y + j}`);
-  const inicio = [desde.x + 3, desde.y + filaPuerto(desde, puerto)], GIRO = .8;
-  // Casilla desde la que se entra a la máquina, punto del borde y dirección de entrada.
-  const llegadas = new Map([[`${hasta.x - 1},${hasta.y + 1}`, [hasta.x, hasta.y + 1.5, 0]], [`${hasta.x + 1},${hasta.y - 1}`, [hasta.x + 1.5, hasta.y, 1]], [`${hasta.x + 1},${hasta.y + 3}`, [hasta.x + 1.5, hasta.y + 3, 3]]]);
-  const metas = [...llegadas.keys()].map((k) => k.split(",").map(Number)), falta = (x, y) => Math.min(...metas.map(([a, b]) => Math.abs(a - x) + Math.abs(b - y)));
-  const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]], costo = new Map([[`${inicio},0`, 0]]), viene = new Map(), cola = [[falta(...inicio), 0, ...inicio, 0]];
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], enCampo = (x, y) => x >= CAMPO.x && y >= CAMPO.y && x < CAMPO.X && y < CAMPO.Y;
+const salidaDe = (m, p) => [m.x + 3, m.y + filaPuerto(m, p)];
+const rumbo = (cs) => { const a = cs.at(-2), b = cs.at(-1); return a ? DIRS.findIndex(([x, y]) => x === b[0] - a[0] && y === b[1] - a[1]) : 0; };
+// Por dónde puede entrar una cinta: casilla vecina, dirección, punto del borde y cuánto conviene evitarla.
+// Del lado derecho están las salidas, así que solo se entra por ahí a las máquinas que no tienen.
+const bocas = (m) => [0, 1, 2].flatMap((i) => { const e = i === 1 ? 0 : .5; return [
+  { x: m.x - 1, y: m.y + i, dir: 0, punto: [m.x, m.y + i + .5], extra: e }, { x: m.x + i, y: m.y - 1, dir: 1, punto: [m.x + i + .5, m.y], extra: e }, { x: m.x + i, y: m.y + 3, dir: 3, punto: [m.x + i + .5, m.y + 3], extra: e + .5 },
+  ...(TIPOS[m.tipo].puertos.length ? [] : [{ x: m.x + 3, y: m.y + i, dir: 2, punto: [m.x + 3, m.y + i + .5], extra: e }])]; });
+const bocaDe = (m, [x, y]) => bocas(m).find((b) => b.x === x && b.y === y);
+function tapadas() { const t = new Set(); for (const m of maquinas) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) t.add(`${m.x + i},${m.y + j}`); return t; }
+// Busca el camino con menos vueltas desde el final de `base` hasta una máquina o una casilla. `guia` son casillas que
+// conviene seguir (por donde pasó la mano, o el trazado anterior) y `cruce`, lo que cuesta pisar otra cinta.
+function camino(base, meta, { ocupadas, cruce = Infinity, guia = [], barato = .4 }) {
+  const GIRO = 2, tapado = tapadas(), suave = new Set(guia.map(String)), inicio = base.at(-1), d0 = rumbo(base), paso = guia.length ? barato : 1;
+  if (cruce === Infinity && ocupadas.has(`${inicio}`)) return null;
+  for (const b of base.slice(0, -1)) tapado.add(`${b}`);
+  const llegadas = new Map(meta.tipo ? bocas(meta).map((b) => [`${b.x},${b.y}`, b]) : [[`${meta}`, { x: meta[0], y: meta[1], extra: 0 }]]), metas = [...llegadas.values()];
+  const falta = (x, y) => paso * Math.min(...metas.map((b) => Math.abs(b.x - x) + Math.abs(b.y - y)));
+  // Pasar justo delante de una salida la dejaría encerrada.
+  const frentes = new Set(maquinas.flatMap((m) => TIPOS[m.tipo].puertos.map((p) => `${salidaDe(m, p)}`)));
+  const costo = new Map([[`${inicio},${d0}`, 0]]), viene = new Map(), cola = [[falta(...inicio), 0, ...inicio, d0]];
   while (cola.length) {
     const [, c, x, y, d, fin] = sacar(cola), clave = `${x},${y},${d}`;
-    if (fin) {
-      const casillas = []; let q = clave;
-      while (q) { const [a, b] = q.split(",").map(Number); casillas.unshift([a, b]); q = viene.get(q); }
-      return { casillas, puntos: [[inicio[0] * T, (inicio[1] + .5) * T], ...casillas.map(([a, b]) => [(a + .5) * T, (b + .5) * T]), [fin[0] * T, fin[1] * T]] };
-    }
+    if (fin) { const r = []; for (let q = clave; q; q = viene.get(q)) r.unshift(q.split(",").slice(0, 2).map(Number)); return [...base.slice(0, -1), ...r]; }
     if (c > costo.get(clave)) continue;
     // Puede doblar en la última casilla: así alcanza con una libre entre dos máquinas.
-    const llega = llegadas.get(`${x},${y}`);
-    if (llega && (llega[2] + 2) % 4 !== d) { const t = c + (llega[2] !== d ? GIRO : 0); meter(cola, [t, t, x, y, d, llega]); }
-    dirs.forEach(([dx, dy], nd) => {
+    const b = llegadas.get(`${x},${y}`);
+    if (b && (b.dir === undefined || (b.dir + 2) % 4 !== d)) { const t = c + b.extra + (b.dir === undefined || b.dir === d ? 0 : GIRO); meter(cola, [t, t, x, y, d, true]); }
+    DIRS.forEach(([dx, dy], nd) => {
       if ((nd + 2) % 4 === d) return;
       const nx = x + dx, ny = y + dy, kk = `${nx},${ny}`;
-      if (nx < CAMPO.x || ny < CAMPO.y || nx >= CAMPO.X || ny >= CAMPO.Y || tapado.has(kk)) return;
-      const nc = c + 1 + (nd !== d ? GIRO : 0) + (ocupadas.has(kk) ? 7 : 0), ck = `${kk},${nd}`;
+      if (!enCampo(nx, ny) || tapado.has(kk) || (cruce === Infinity && ocupadas.has(kk))) return;
+      const nc = c + (suave.has(kk) ? barato : 1) + (nd !== d ? GIRO : 0) + (ocupadas.has(kk) ? cruce : 0) + (frentes.has(kk) ? 6 : 0), ck = `${kk},${nd}`;
       if (nc < (costo.get(ck) ?? Infinity)) { costo.set(ck, nc); viene.set(ck, clave); meter(cola, [nc + falta(nx, ny), nc, nx, ny, nd]); }
     });
   }
   return null;
 }
+// El trazado de una cinta es del jugador: se respeta mientras siga saliendo y llegando donde debe.
+function sirve(c, tapado) {
+  const cs = c.casillas, a = buscar(c.desde);
+  if (!Array.isArray(cs) || !cs.length || `${cs[0]}` !== `${salidaDe(a, c.puerto)}`) return false;
+  if (!cs.every((q, i) => enCampo(...q) && !tapado.has(`${q}`) && (!i || Math.abs(q[0] - cs[i - 1][0]) + Math.abs(q[1] - cs[i - 1][1]) === 1))) return false;
+  if (!c.hasta) return true;
+  const b = bocaDe(buscar(c.hasta), cs.at(-1)); return !!b && (b.dir + 2) % 4 !== rumbo(cs);
+}
+function viaDe(desde, puerto, hasta, cs) {
+  const [x, y] = salidaDe(desde, puerto), [u, v] = cs.at(-1), [dx, dy] = DIRS[rumbo(cs)], fin = hasta ? bocaDe(hasta, cs.at(-1)).punto : [u + .5 + dx * .5, v + .5 + dy * .5];
+  return trazar([[x, y + .5], ...cs.map(([a, b]) => [a + .5, b + .5]), fin].map(([a, b]) => [a * T, b * T]));
+}
+let trazado = 0; // cambia cada vez que se rehacen las cintas: avisa que hay que volver a dibujarlas
+// Solo se rehacen las cintas que una máquina dejó cortadas o tapadas. Ahí se cruzan con otra si no hay más remedio:
+// mover una máquina nunca desconecta la fábrica.
 function rutear() {
-  const ocupadas = new Set();
-  cintas = cintas.filter((c) => {
-    const a = buscar(c.desde), b = buscar(c.hasta), r = a && b && camino(a, c.puerto, b, ocupadas);
-    if (!r) return false;
-    r.casillas.forEach(([x, y]) => ocupadas.add(`${x},${y}`));
-    c.via = trazar(r.puntos); return true;
-  });
+  trazado++; cintas = cintas.filter((c) => buscar(c.desde) && TIPOS[buscar(c.desde).tipo].puertos.includes(c.puerto) && (!c.hasta || buscar(c.hasta)));
+  const tapado = tapadas(), rotas = new Set(cintas.filter((c) => !sirve(c, tapado))), ocupadas = new Set(cintas.filter((c) => !rotas.has(c)).flatMap((c) => c.casillas.map(String)));
+  for (const c of rotas) {
+    const a = buscar(c.desde), guia = Array.isArray(c.casillas) ? c.casillas : [], punta = c.hasta ? buscar(c.hasta) : guia.findLast((q) => !tapado.has(`${q}`));
+    c.casillas = punta && camino([salidaDe(a, c.puerto)], punta, { ocupadas, cruce: 20, guia, barato: .5 });
+    c.casillas?.forEach((q) => ocupadas.add(`${q}`));
+  }
+  cintas = cintas.filter((c) => c.casillas);
+  for (const c of cintas) c.via = viaDe(buscar(c.desde), c.puerto, buscar(c.hasta), c.casillas);
 }
 // Deshacer y rehacer guardan una foto de la fábrica por cada cambio.
 let hechos = [], deshechos = [], foto = "";
-const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, cupo }) => ({ id, tipo, x, y, clase, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
+const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, cupo }) => ({ id, tipo, x, y, clase, cupo })), cintas: cintas.map(plana) });
 function cambio() { rutear(); const ahora = retrato(); if (ahora !== foto) { hechos.push(foto); deshechos = []; foto = ahora; } guardar(); actualizar(); }
 function deshacer(rehacer = false) {
   const [de, a] = rehacer ? [deshechos, hechos] : [hechos, deshechos];
@@ -194,10 +222,47 @@ function deshacer(rehacer = false) {
   a.push(foto); foto = de.pop(); ({ maquinas, cintas } = JSON.parse(foto)); elegir(null); rutear(); sonar("quitar"); guardar(); actualizar();
 }
 
-function unir(desde, puerto, hasta) {
-  if (hasta.tipo === "entrada" || hasta.id === desde.id) return;
-  cintas = cintas.filter((c) => !(c.desde === desde.id && c.puerto === puerto));
-  cintas.push({ desde: desde.id, puerto, hasta: hasta.id }); sonar("unir"); cambio();
+/* ---------- Tender una cinta ---------- */
+// `tramo` es lo que ya estaba tendido, `base` lo que no se toca y `huella`, por dónde pasó la mano.
+function agarrar({ m, puerto, cinta }) {
+  const tramo = cinta ? cinta.casillas : [salidaDe(m, puerto)]; let n = tramo.length;
+  // Al despegar la punta de una máquina, se suelta también el último tramo recto: si no, saldría pegada a esa máquina.
+  if (cinta?.hasta) { const d = rumbo(tramo); while (n > 1 && rumbo(tramo.slice(0, n)) === d) n--; }
+  conectando = { m, puerto, cinta, x: mouse.x, y: mouse.y, tramo, base: tramo.slice(0, n), huella: [], casillas: tramo, hasta: cinta?.hasta ?? null, ultima: enCasilla(), movio: false, choca: false };
+}
+const enCasilla = () => [Math.floor(mouse.x / T), Math.floor(mouse.y / T)];
+const esLaMisma = (c, q) => c.desde === q.m.id && c.puerto === q.puerto;
+function tender() {
+  const q = conectando, fin = enCasilla(); if (Math.hypot(mouse.x - q.x, mouse.y - q.y) > 14) q.lejos = true;
+  if (`${fin}` === `${q.ultima}`) return;
+  q.movio = true; let [x, y] = q.ultima; q.ultima = fin;
+  while (x !== fin[0] || y !== fin[1]) {
+    const dx = fin[0] - x, dy = fin[1] - y; if (Math.abs(dx) >= Math.abs(dy)) x += Math.sign(dx); else y += Math.sign(dy);
+    const i = q.huella.findIndex((h) => h[0] === x && h[1] === y); if (i < 0) q.huella.push([x, y]); else q.huella.length = i + 1; // volver sobre los pasos la acorta
+  }
+  q.choca = false;
+  const i = q.tramo.findIndex((h) => `${h}` === `${fin}`);
+  if (i >= 0 && i === q.cinta?.casillas.length - 1) return void Object.assign(q, { casillas: q.tramo, hasta: q.cinta.hasta, huella: [] }); // volvió a donde estaba
+  if (i >= 0) { Object.assign(q, { casillas: q.tramo.slice(0, i + 1), hasta: null, huella: [] }); q.tramo = q.base = q.casillas; return; }
+  const m = sobreMaquina(mouse.x, mouse.y), ocupadas = new Set(cintas.filter((c) => !esLaMisma(c, q)).flatMap((c) => c.casillas.map(String)));
+  if (m && m.id === q.cinta?.hasta && q.tramo === q.cinta.casillas) return void Object.assign(q, { casillas: q.tramo, hasta: m.id });
+  if (m === q.m) return;
+  const sirveM = m && m.tipo !== "entrada", libre = !m && enCampo(...fin) && !ocupadas.has(`${fin}`), r = (sirveM || libre) && camino(q.base, sirveM ? m : fin, { ocupadas, guia: q.huella });
+  // Si choca, se queda hasta donde llegó. Un rodeo enorme para alcanzar una casilla suelta también cuenta como choque.
+  const desde = q.base.at(-1), directo = Math.abs(fin[0] - desde[0]) + Math.abs(fin[1] - desde[1]);
+  if (!r || (libre && r.length - q.base.length > Math.max(directo, q.huella.length) * 2 + 4)) { q.choca = true; if (q.hasta) q.hasta = null; return; }
+  Object.assign(q, { casillas: r, hasta: sirveM ? m.id : null });
+}
+function soltarCinta() {
+  const q = conectando; conectando = null; if (!q.movio) return;
+  const punta = q.casillas.at(-1), d = rumbo(q.casillas);
+  // Si quedó apuntando a una máquina que tiene al lado, ya llegó.
+  if (!q.hasta) q.hasta = maquinas.find((m) => m !== q.m && m.tipo !== "entrada" && bocaDe(m, punta)?.dir === d)?.id ?? null;
+  if (q.choca && sobreMaquina(mouse.x, mouse.y)) avisar("La cinta choca con otra y no llega. Busca otro camino o mueve una máquina.");
+  const habia = cintas.some((c) => esLaMisma(c, q)), queda = q.hasta || q.casillas.length > 1; if (!habia && !queda) return;
+  cintas = cintas.filter((c) => !esLaMisma(c, q)); // recogida hasta su flecha, desaparece
+  if (queda) cintas.push({ desde: q.m.id, puerto: q.puerto, hasta: q.hasta, casillas: q.casillas });
+  sonar(queda ? "unir" : "quitar"); elegir(null); cambio();
 }
 function quitar(m) {
   maquinas = maquinas.filter((x) => x !== m); cintas = cintas.filter((c) => c.desde !== m.id && c.hasta !== m.id);
@@ -241,13 +306,13 @@ function arrancar(rescate) {
     if (!texto && !n.azar) return $("mensaje").focus();
     mensajes = texto ? [{ texto, cliente: $("quien").value }] : Array.from({ length: Number($("cantidad").value) }, () => { const m = AZAR[Math.floor(Math.random() * AZAR.length)]; return { ...m, texto: tr(m.texto) }; });
   }
-  if (!cintaDe("entrada", "sale")) return avisar("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
+  if (!llega("entrada", "sale")) return avisar("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
   if (cintaDe("entrada", "sale").hasta === "salida") return avisar("Los mensajes irían directo al Camión. Coloca una máquina en el medio.");
   if (!rescate && (!n.libre || !$("mensaje").value.trim())) empezarDia();
   elegir(null); herramienta = conectando = null; pausa = false; $("resultado").hidden = true;
   globos = {}; for (const m of maquinas) m.dentro = null;
   for (const c of cintas) c.lleva = [];
-  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, cupo }) => ({ id, tipo, clase, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
+  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, cupo }) => ({ id, tipo, clase, cupo })), cintas: cintas.filter((c) => c.hasta).map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
   corrida = { control, plano, porSalir: mensajes.map(armar), todos: [], reloj: 9, fin: 0 };
   corrida.total = mensajes.length; actualizar();
 }
@@ -284,7 +349,8 @@ function avanzar(dt) {
     ci.lleva.forEach((m, i) => { m.d = Math.min(i ? ci.lleva[i - 1].d - SEPARACION : ci.via.largo, m.d + VEL * dt); });
     const m = ci.lleva[0], destino = buscar(ci.hasta);
     if (m && m.d >= ci.via.largo - .5) {
-      if (destino.id === "salida") { ci.lleva.shift(); m.entregado = true; if (!c.muestra) globos.salida = { titulo: rotulo(m), texto: m.ficha.respuesta ?? tr("(sin respuesta)"), t: 0 }; terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
+      if (!destino) { const p = ci.via.puntos.at(-1); ci.lleva.shift(); terminar(m, p.x, p.y - 22, tr("La cinta no llega a ninguna máquina")); }
+      else if (destino.id === "salida") { ci.lleva.shift(); m.entregado = true; if (!c.muestra) globos.salida = { titulo: rotulo(m), texto: m.ficha.respuesta ?? tr("(sin respuesta)"), t: 0 }; terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
       else if (!destino.dentro) { ci.lleva.shift(); destino.dentro = m; m.t = 0; }
     }
   }
@@ -355,8 +421,8 @@ function pista() {
   if (corrida) return "Selecciona un mensaje en movimiento para ver su contenido.";
   const r = maquinas.find((m) => m.tipo === "redactor");
   if (!r) return "Los clientes esperan una respuesta. Presiona 1 o selecciona el Redactor en la barra y colócalo en el centro del terreno.";
-  if (!cintaDe("entrada", "sale")) return "Arrastra desde la flecha naranja de la Entrada hasta el Redactor.";
-  if (!cintaDe(r.id, "sale")) return "Ahora conecta la flecha del Redactor con el Camión.";
+  if (!llega("entrada", "sale")) return "Arrastra desde la flecha naranja de la Entrada hasta el Redactor.";
+  if (!llega(r.id, "sale")) return "Ahora conecta la flecha del Redactor con el Camión.";
   return "Todo listo. Presiona Iniciar.";
 }
 // Lo que importa primero: quién escribe, qué dijo y qué se le contestó. Después, solo los datos que ya tiene.
@@ -370,7 +436,7 @@ function pintarTarjeta() {
   const t = $("tarjeta"), x = elegida; t.hidden = !x || !!x.tipo; if (t.hidden) return;
   const editable = !corrida;
   if (x.ficha) t.replaceChildren(h("h2", { textContent: "Contenido del mensaje" }), ficha(x.ficha));
-  else t.replaceChildren(h("h2", { textContent: "Cinta" }), h("p", { textContent: tr("De {} a {}.", nombre(buscar(x.desde).tipo), nombre(buscar(x.hasta).tipo)) }), editable && h("button", { type: "button", textContent: "Quitar cinta", onclick: () => borrarElegida() }) || "");
+  else t.replaceChildren(h("h2", { textContent: "Cinta" }), h("p", { textContent: x.hasta ? tr("De {} a {}.", nombre(buscar(x.desde).tipo), nombre(buscar(x.hasta).tipo)) : tr("Sale de {} y no llega a ninguna máquina. Arrastra su punta para continuarla.", nombre(buscar(x.desde).tipo)) }), editable && h("button", { type: "button", textContent: "Quitar cinta", onclick: () => borrarElegida() }) || "");
 }
 
 /* ---------- Ventana de una máquina ---------- */
@@ -381,7 +447,7 @@ function estadoDe(m) {
     return d.procesado ? ["espera", "Listo: espera espacio en la cinta"] : m.tipo === "persona" && d.hilo ? ["espera", "Esperando tu decisión"] : ["bien", "Trabajando"];
   }
   if (m.id !== "entrada" && !cintas.some((c) => c.hasta === m.id)) return ["mal", "Sin cinta de entrada"];
-  const sueltas = TIPOS[m.tipo].puertos.filter((p) => p !== "basura" && !cintaDe(m.id, p)); // «basura» es opcional
+  const sueltas = TIPOS[m.tipo].puertos.filter((p) => (p !== "basura" || cintaDe(m.id, p)) && !llega(m.id, p)); // «basura» es opcional
   if (sueltas.length) return ["mal", PUERTO[sueltas[0]] ? tr("Falta conectar: {}", sueltas.map((p) => `«${tr(PUERTO[p])}»`).join(tr(" y "))) : "Falta conectar la salida"];
   if (m.tipo === "papelera" && papelera.length) return ["espera", tr("{} por revisar", papelera.length)];
   return ["bien", "Lista para trabajar"];
@@ -452,7 +518,7 @@ function vigilar() {
     const vienen = cintas.filter((c) => c.hasta === m.id);
     $("v-cintas").replaceChildren(...[
       m.id !== "entrada" && h("div", {}, h("dt", { textContent: "Recibe de" }), h("dd", {}, ...(vienen.length ? vienen.map((c) => vecino(c.desde)) : [falta()]))),
-      ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Envía a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
+      ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Envía a" }), h("dd", {}, c?.hasta ? vecino(c.hasta) : falta())); }),
     ].filter(Boolean));
     pintarMensajes(m); pintarClases(m); pintarCupo(m); pintarNegocio(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Procesando" }), ficha(m.dentro.ficha));
     $("v-quitar").hidden = !!corrida || !TIPOS[m.tipo].min; pintada = 0;
@@ -484,7 +550,7 @@ function codigo() {
   for (const m of ms) l.push(`fabrica.add_node("${m.id}", ${cosa(m).funcion ?? m.tipo})`);
   l.push("", "# cintas");
   for (const m of [buscar("entrada"), ...ms]) {
-    const cs = cintas.filter((c) => c.desde === m.id); if (!cs.length) continue;
+    const cs = cintas.filter((c) => c.desde === m.id && c.hasta); if (!cs.length) continue;
     if (TIPOS[m.tipo].puertos.length === 1) l.push(`fabrica.add_edge(${q(m.id)}, ${q(cs[0].hasta)})`);
     else l.push(`fabrica.add_conditional_edges("${m.id}", salida_elegida, {`, ...cs.map((c) => `    "${c.puerto}": ${q(c.hasta)},`), "})");
   }
@@ -582,7 +648,7 @@ function pintarFondo(grilla) {
     for (let i = Math.max(a, Math.ceil(x0 / T) * T); i <= Math.min(A, x1); i += T) { gf.moveTo(i, Math.max(b, y0)); gf.lineTo(i, Math.min(B, y1)); }
     for (let j = Math.max(b, Math.ceil(y0 / T) * T); j <= Math.min(B, y1); j += T) { gf.moveTo(Math.max(a, x0), j); gf.lineTo(Math.min(A, x1), j); } gf.stroke();
   }
-  for (const c of cintas) cintaBase(gf, c.via, c === elegida ? "elegida" : "");
+  for (const c of cintas) if (!conectando?.movio || !esLaMisma(c, conectando)) cintaBase(gf, c.via, c === elegida ? "elegida" : "");
 }
 // Una máquina parada es siempre igual: se dibuja una vez y se reutiliza.
 let escala = 0;
@@ -598,16 +664,15 @@ function quieta(tipo) {
 function dibujar() {
   const { k, d, x, y } = vista; g.setTransform(d * k, 0, 0, d * k, d * x, d * y);
   g.clearRect(-x / k, -y / k, lienzo.width / (d * k), lienzo.height / (d * k));
-  const enMano = herramienta && !corrida, grilla = enMano || !!arrastre?.movio;
-  const nueva = JSON.stringify([grilla, k, x, y, cintas.map((c) => [c.desde, c.puerto, c.hasta, c === elegida, c.via.largo, c.via.puntos[0], c.via.puntos.at(-1)])]);
+  const enMano = herramienta && !corrida, grilla = enMano || !!arrastre?.movio || !!conectando;
+  const nueva = JSON.stringify([grilla, k, x, y, trazado, cintas.indexOf(elegida), !!conectando?.movio]);
   if (nueva !== firma) { firma = nueva; pintarFondo(grilla); }
   const avance = opciones.calma ? 0 : tiempo * (corrida ? VEL * velocidad : 16);
-  flechas(g, cintas.map((c) => c.via), avance);
-  if (conectando) {
-    const m = sobreMaquina(mouse.x, mouse.y), a = posPuerto(conectando.m, conectando.puerto);
-    const r = m && m !== conectando.m && m.tipo !== "entrada" && camino(conectando.m, conectando.puerto, m, new Set());
-    if (r) { const v = trazar(r.puntos); g.globalAlpha = .65; cintaBase(g, v); flechas(g, [v], avance); g.globalAlpha = 1; }
-    else { g.strokeStyle = "#ffa024"; g.lineWidth = 5; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(mouse.x, mouse.y); g.stroke(); g.setLineDash([]); }
+  const tendida = conectando?.movio ? conectando : null, vistas = tendida ? cintas.filter((c) => !esLaMisma(c, tendida)) : cintas;
+  flechas(g, vistas.map((c) => c.via), avance);
+  if (tendida) {
+    const v = viaDe(tendida.m, tendida.puerto, buscar(tendida.hasta), tendida.casillas); g.globalAlpha = .8; cintaBase(g, v); flechas(g, [v], avance); g.globalAlpha = 1;
+    if (tendida.choca) { const [a, b] = tendida.ultima; g.fillStyle = "rgba(255,80,50,.4)"; g.fillRect(a * T, b * T, T, T); }
   }
   for (const c of cintas) for (const m of c.lleva ?? []) { const p = en(c.via, m.d); dibujarMensaje(g, p.x, p.y, m.ficha); if (m === elegida) anillo(p); }
   for (const m of maquinas) {
@@ -619,12 +684,11 @@ function dibujar() {
     if (m === elegida) { g.strokeStyle = "#ffa024"; g.lineWidth = 3; g.strokeRect(X - 3, Y - 3, 102, 102); }
     for (const p of TIPOS[m.tipo].puertos) {
       const { x: px, y: py } = posPuerto(m, p), suelto = !cintaDe(m.id, p), late = suelto && !corrida && !opciones.calma ? 1 + Math.sin(tiempo * 5) * .14 : 1;
-      if (suelto || !corrida) {
-        g.save(); g.translate(px + 4, py); g.scale(late, late); g.fillStyle = "#241a0c"; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = suelto ? "#ffa024" : "#8d867a"; g.beginPath(); g.arc(0, 0, 10.5, 0, 7); g.fill();
-        g.strokeStyle = "#241a0c"; g.lineWidth = 3; g.beginPath(); g.moveTo(-2.5, -5); g.lineTo(3, 0); g.lineTo(-2.5, 5); g.stroke(); g.restore();
-      }
+      if (suelto || !corrida) perilla(px + 4, py, 0, suelto, late);
     }
   }
+  // La punta de una cinta a medio tender: de ahí se sigue.
+  for (const c of [...vistas, ...(tendida ? [{ ...tendida, cinta: null }] : [])]) if (!c.hasta) { const [a, b] = c.casillas.at(-1); perilla((a + .5) * T, (b + .5) * T, rumbo(c.casillas), true, corrida || opciones.calma ? 1 : 1 + Math.sin(tiempo * 5) * .14); }
   // Los nombres van después de todas las máquinas, para que ninguna los tape.
   for (const m of maquinas) {
     cartel(g, m.clase ? tr(CLASES[m.clase].clase) : nombre(m.tipo), m.x * T + 48, m.y * T + 110);
@@ -636,6 +700,10 @@ function dibujar() {
   for (const f of flotantes) { g.globalAlpha = Math.min(1, (2.4 - f.t) * 2); cartel(g, f.texto, seVe(f.x) ? limitar(f.x, izquierda + 130, derecha - 130) : f.x, f.y - f.t * 13, { color: f.color, px: 16 }); g.globalAlpha = 1; }
   const e = Math.min(2, Math.max(1, .8 / k));
   for (const [id, o] of Object.entries(globos)) { const m = buscar(id); if (!seVe((m.x + 1.5) * T)) continue; g.globalAlpha = Math.min(1, (5 - o.t) * 2); globo(g, o.texto, (m.x + 1.5) * T, m.y * T + 126, { color: id === "entrada" ? "#f0d9ab" : "#c9ecb4", izquierda, derecha, titulo: o.titulo, e }); g.globalAlpha = 1; }
+}
+function perilla(x, y, d, viva, e) {
+  g.save(); g.translate(x, y); g.rotate(d * Math.PI / 2); g.scale(e, e); g.fillStyle = "#241a0c"; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = viva ? "#ffa024" : "#8d867a"; g.beginPath(); g.arc(0, 0, 10.5, 0, 7); g.fill();
+  g.strokeStyle = "#241a0c"; g.lineWidth = 3; g.beginPath(); g.moveTo(-2.5, -5); g.lineTo(3, 0); g.lineTo(-2.5, 5); g.stroke(); g.restore();
 }
 function anillo(p) { g.strokeStyle = "#ffa024"; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 21, 0, 7); g.stroke(); }
 const casilla = () => [Math.round(mouse.x / T - 1.5), Math.round(mouse.y / T - 1.5)];
@@ -663,15 +731,20 @@ setInterval(() => { if (performance.now() - antes > 300) simular(); }, 250);
 /* ---------- Mouse, dedo y teclado ---------- */
 let ultimoPuntero = null;
 function ubicar(e) { ultimoPuntero = { clientX: e.clientX, clientY: e.clientY }; const r = lienzo.getBoundingClientRect(); mouse = { x: (e.clientX - r.left - vista.x) / vista.k, y: (e.clientY - r.top - vista.y) / vista.k }; }
+// Lo que se puede agarrar para tender: la flecha de una salida o la punta de una cinta, lo que esté más cerca.
 function puertoCerca() {
-  const alcance = Math.max(19, 20 / vista.k);
-  for (const m of maquinas) for (const p of TIPOS[m.tipo].puertos) { const q = posPuerto(m, p); if (Math.hypot(q.x + 4 - mouse.x, q.y - mouse.y) < alcance) return { m, puerto: p }; }
+  let mejor = null, cerca = Math.max(19, 20 / vista.k);
+  const ver = (x, y, que, alcance = cerca) => { const d = Math.hypot(x - mouse.x, y - mouse.y); if (d < alcance && d < cerca) { cerca = d; mejor = que; } };
+  for (const m of maquinas) for (const p of TIPOS[m.tipo].puertos) { const q = posPuerto(m, p); ver(q.x + 4, q.y, { m, puerto: p }); }
+  for (const c of cintas) if (c.casillas.length > 1) { const [a, b] = c.casillas.at(-1); ver((a + .5) * T, (b + .5) * T, { m: buscar(c.desde), puerto: c.puerto, cinta: c }, c.hasta ? 16 : undefined); }
+  return mejor;
 }
 function mensajeCerca() { for (const c of cintas) for (const m of c.lleva ?? []) { const p = en(c.via, m.d); if (Math.hypot(p.x - mouse.x, p.y - mouse.y) < 24) return m; } }
 const cintaCerca = () => cintas.find((c) => c.via.puntos.some((q) => Math.hypot(q.x - mouse.x, q.y - mouse.y) < 14));
 // Clic derecho sostenido: quita lo que está debajo, igual que picar en Factorio.
 let quitando = null;
 function empezarAQuitar() {
+  if (conectando) { conectando = null; return; }
   const m = sobreMaquina(mouse.x, mouse.y), x = m ?? cintaCerca();
   if (!x) return tomar(null);
   if (corrida) return avisar("Detén la fábrica para quitar objetos.");
@@ -716,9 +789,9 @@ lienzo.onpointerdown = (e) => {
     maquinas.push({ id: `${herramienta}${numero++}`, tipo: herramienta, x, y, clase: herramienta === "buscador" ? claseEnMano : undefined }); if (e.pointerType !== "mouse") herramienta = null; sonar("poner"); return cambio();
   }
   if (herramienta) tomar(null);
-  if (conectando) { if (m) unir(conectando.m, conectando.puerto, m); conectando = null; return; }
-  if (p) { elegir(null); conectando = { ...p, x: mouse.x, y: mouse.y }; return; }
-  if (m) { elegir(m); porAbrir = m; arrastre = { m, dx: mouse.x - m.x * T, dy: mouse.y - m.y * T, x: mouse.x, y: mouse.y }; return; }
+  if (conectando) { tender(); return soltarCinta(); }
+  if (p) { elegir(p.cinta ?? null); return agarrar(p); }
+  if (m) { elegir(m); porAbrir = m; arrastre = { m, dx: mouse.x - m.x * T, dy: mouse.y - m.y * T, x: mouse.x, y: mouse.y, cintas: cintas.map(plana) }; return; }
   elegir(cintaCerca() ?? null); paneo = { x: e.clientX, y: e.clientY };
 };
 lienzo.onclick = (e) => { const m = porAbrir; porAbrir = null; if (m) e.altKey ? (elegir(null), abrirEnciclopedia(m.tipo)) : abrirVentana(m); };
@@ -740,8 +813,9 @@ lienzo.onpointermove = (e) => {
   if (arrastre) {
     if (!arrastre.movio && Math.hypot(mouse.x - arrastre.x, mouse.y - arrastre.y) < 8) return;
     arrastre.movio = true; porAbrir = null; const x = Math.round((mouse.x - arrastre.dx) / T), y = Math.round((mouse.y - arrastre.dy) / T), m = arrastre.m;
-    if ((x !== m.x || y !== m.y) && entra(x, y, m)) { m.x = x; m.y = y; rutear(); }
+    if ((x !== m.x || y !== m.y) && entra(x, y, m)) { m.x = x; m.y = y; cintas = arrastre.cintas.map(plana); rutear(); } // siempre desde el trazado original: pasar por encima de una cinta no la deforma
   }
+  if (conectando) tender();
   lienzo.style.cursor = herramienta || conectando ? "crosshair" : (corrida ? mensajeCerca() : puertoCerca()) || sobreMaquina(mouse.x, mouse.y) ? "pointer" : "default";
 };
 lienzo.onpointerup = (e) => {
@@ -750,7 +824,8 @@ lienzo.onpointerup = (e) => {
   if (e.button === 2) { quitando = null; return; }
   ubicar(e); if (arrastre?.movio) cambio(); arrastre = null;
   // Arrastrar y soltar, o tocar la flecha y después la máquina: las dos formas sirven.
-  if (conectando && Math.hypot(mouse.x - conectando.x, mouse.y - conectando.y) > 14) { const m = sobreMaquina(mouse.x, mouse.y); if (m) unir(conectando.m, conectando.puerto, m); conectando = null; }
+  if (!conectando) return;
+  tender(); if (conectando.lejos) soltarCinta(); else if (conectando.cinta) conectando = null; else conectando.movio = false; // un toque en la flecha espera el segundo toque
 };
 lienzo.onpointercancel = (e) => { dedos.delete(e.pointerId); paneo = quitando = arrastre = conectando = null; };
 lienzo.onpointerleave = () => { encima = null; sinCartel(); if (!conectando && !arrastre) mouse = { x: -99999, y: -99999 }; };

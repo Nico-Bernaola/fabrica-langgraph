@@ -51,7 +51,7 @@ export const COSAS = {
   salida: { nombre: "Camión", que: "Entrega la respuesta al cliente y cierra el caso.", lee: ["respuesta"], da: [],
     ojo: "Si ningún Redactor escribió una respuesta, sale vacío.", uso: "Selecciónalo para leer todas las entregas.", real: "El envío de la respuesta por el mismo canal.", codigo: 'add_edge("redactor", END)', con: ["redactor"] },
   cinta: { nombre: "Cinta", que: "Lleva los mensajes de una máquina a la siguiente.",
-    ojo: "De cada flecha sale una sola cinta, pero a una máquina le pueden llegar varias.", uso: "Arrastra desde la flecha naranja de una máquina hasta otra. Para quitarla, selecciónala.",
+    ojo: "De cada flecha sale una sola cinta, pero a una máquina le pueden llegar varias. No se cruzan: si una choca con otra, dale la vuelta.", uso: "Arrastra desde una flecha naranja: la cinta sigue tu mano. Si la sueltas antes de llegar, arrastra su punta para alargarla o acortarla.",
     real: "El orden de los pasos: qué se hace después de qué.", codigo: 'add_edge("buscador", "caja")', con: ["entrada", "salida"] },
   mensaje: { nombre: "Mensaje", que: "El caso de un cliente. Cada máquina le agrega un sello con su resultado.", sellos: ["tipo", "negocio", "pedido", "cupo", "repetido", "revision", "plata", "respuesta"],
     ojo: "Las máquinas no se comunican entre sí: solo conocen lo que lleva el mensaje.", uso: "Con la fábrica en marcha, selecciónalo para leer su contenido.",

@@ -43,7 +43,7 @@ La primera vez que elegís IA real, el juego avisa los costos, los riesgos y las
 | E | Ver todas las máquinas, o cerrar la ventana abierta |
 | 1 a 9 | Tomar una máquina de la barra |
 | Clic | Poner la máquina, o abrir una que ya está |
-| Arrastrar | Mover una máquina, o tender una cinta desde su flecha |
+| Arrastrar | Mover una máquina, o tender una cinta desde su flecha. Si la soltás antes de llegar, queda ahí: arrastrá su punta para alargarla o acortarla |
 | Q | Soltar la máquina de la mano, o copiar la que señalás |
 | Rueda | Acercar o alejar |
 | Arrastrar el terreno, o W A S D | Mover la cámara |
