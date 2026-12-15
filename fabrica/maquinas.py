@@ -13,47 +13,51 @@ from langgraph.types import interrupt
 
 from modelo import crear_modelo
 
-# Precio de deepseek-v4.1-flash fuera de hora pico, en dólares por token.
-PRECIO_ENTRADA, PRECIO_SALIDA = 0.06 / 1_000_000, 0.24 / 1_000_000
-
-# El "sistema de la tienda", de mentira.
+# El "sistema de la tienda", de mentira, en los dos idiomas del juego.
 PEDIDOS = {
-    "1042": {"numero": "1042", "producto": "Lámpara de vidrio", "precio": 32000, "entrega": "hace 2 días, caja golpeada"},
-    "1055": {"numero": "1055", "producto": "Auriculares", "precio": 58000, "entrega": "nunca se entregó"},
-    "1077": {"numero": "1077", "producto": "Zapatillas", "precio": 91000, "entrega": "hace 13 meses, sin problemas"},
+    "es": {
+        "1042": {"numero": "1042", "producto": "Lámpara de vidrio", "precio": 32000, "entrega": "hace 2 días, caja golpeada"},
+        "1055": {"numero": "1055", "producto": "Auriculares", "precio": 58000, "entrega": "nunca se entregó"},
+        "1077": {"numero": "1077", "producto": "Zapatillas", "precio": 91000, "entrega": "hace 13 meses, sin problemas"},
+    },
+    "en": {
+        "1042": {"numero": "1042", "producto": "Glass lamp", "precio": 32, "entrega": "2 days ago, box damaged"},
+        "1055": {"numero": "1055", "producto": "Headphones", "precio": 58, "entrega": "never delivered"},
+        "1077": {"numero": "1077", "producto": "Sneakers", "precio": 91, "entrega": "13 months ago, no issues"},
+    },
 }
 
 
 class Ficha(TypedDict, total=False):
     mensaje: str
+    idioma: str  # "es" o "en"
     tipo: str
     pedido: dict | None
     aprobado: bool | None
     reembolsado: bool
     respuesta: str
     puerto: str  # por qué salida se va de la máquina
-    gasto: Annotated[float, operator.add]
+    tokens: Annotated[int, operator.add]
 
 
-def _preguntar(instrucciones: str, texto: str, max_tokens: int) -> tuple[str, float]:
+def _preguntar(instrucciones: str, texto: str, max_tokens: int) -> tuple[str, int]:
     r = crear_modelo(max_tokens).invoke([("system", instrucciones), ("human", texto)])
-    uso = r.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
-    return r.text.strip(), uso["input_tokens"] * PRECIO_ENTRADA + uso["output_tokens"] * PRECIO_SALIDA
+    return r.text.strip(), (r.usage_metadata or {}).get("total_tokens", 0)
 
 
 def clasificador(ficha: Ficha):
-    texto, gasto = _preguntar(
+    texto, tokens = _preguntar(
         "Clasificá el mensaje de un cliente de una tienda. Respondé una sola palabra: "
         "reclamo (pide que le devuelvan dinero) o consulta (cualquier otra cosa).",
-        ficha["mensaje"], 10,
+        ficha["mensaje"], 16,
     )
     tipo = "reclamo" if "reclamo" in texto.lower() else "consulta"
-    return {"tipo": tipo, "puerto": tipo, "gasto": gasto}
+    return {"tipo": tipo, "puerto": tipo, "tokens": tokens}
 
 
 def buscador(ficha: Ficha):
     numero = re.search(r"\b\d{4}\b", ficha["mensaje"])
-    return {"pedido": PEDIDOS.get(numero.group()) if numero else None, "puerto": "sale"}
+    return {"pedido": PEDIDOS[ficha["idioma"]].get(numero.group()) if numero else None, "puerto": "sale"}
 
 
 def persona(ficha: Ficha):
@@ -75,41 +79,58 @@ def redactor(ficha: Ficha):
     ]
     if ficha.get("aprobado") is False:
         hechos.append("Una persona revisó el reclamo y lo rechazó")
-    texto, gasto = _preguntar(
-        "Atendés una tienda. Contestale al cliente en una o dos oraciones, en español y sin Markdown. "
+    texto, tokens = _preguntar(
+        "Atendés una tienda. Contestale al cliente en una o dos oraciones, "
+        f"en {'inglés' if ficha['idioma'] == 'en' else 'español'} y sin Markdown. "
         "Usá solo estos datos y no prometas nada que no figure. "
         "Horario: lunes a sábado de 9 a 20. Envíos a todo el país, de 3 a 5 días. "
         "Pagos: tarjeta y transferencia. Vendemos de todo un poco; de mochilas hay negras y azules.\n" + "\n".join(hechos),
         ficha["mensaje"], 120,
     )
-    return {"respuesta": texto, "puerto": "sale", "gasto": gasto}
+    return {"respuesta": texto, "puerto": "sale", "tokens": tokens}
 
 
 # Versión de mentira de las máquinas con IA, para el sandbox y los niveles sin IA: no usan la red ni tokens.
+def _parece_reclamo(mensaje: str) -> bool:
+    return bool(re.search(r"devol|devuel|reembols|mi plata|la plata|dinero|estaf|\brot[oa]|nunca (me )?lleg"
+                          r"|refund|money back|my money|broken|scam|never (arrived|came)", mensaje.lower()))
+
+
 def clasificador_simulado(ficha: Ficha):
-    es_reclamo = re.search(r"devol|devuel|reembols|mi plata|la plata|dinero|estaf|\brot[oa]|nunca (me )?lleg", ficha["mensaje"].lower())
-    tipo = "reclamo" if es_reclamo else "consulta"
+    tipo = "reclamo" if _parece_reclamo(ficha["mensaje"]) else "consulta"
     return {"tipo": tipo, "puerto": tipo}
 
 
+# Qué preguntan (en español, en inglés) y la respuesta fija de cada tema.
+TEMAS = [
+    (r"hora|abren|cierran|s[áa]bado", "Abrimos de lunes a sábado, de 9 a 20.",
+     r"\btime\b|hours|open|close|saturday", "We are open Monday to Saturday, 9 am to 8 pm."),
+    (r"env[íi]o|tarda|llega", "Enviamos a todo el país. Tarda de 3 a 5 días.",
+     r"\bship|deliver|how long", "We ship nationwide. It takes 3 to 5 days."),
+    (r"pag|tarjeta|transferencia", "Podés pagar con tarjeta o transferencia.",
+     r"\bpay|\bcard|transfer", "You can pay by card or bank transfer."),
+    (r"mochila", "Sí, tenemos mochilas negras y azules.", r"backpack", "Yes, we have black and blue backpacks."),
+]
+
+
 def redactor_simulado(ficha: Ficha):
-    pedido, texto = ficha.get("pedido"), ficha["mensaje"].lower()
+    pedido, texto, ingles = ficha.get("pedido"), ficha["mensaje"].lower(), ficha["idioma"] == "en"
     if ficha.get("reembolsado") and pedido:
-        respuesta = f"Listo, ya te devolvimos ${pedido['precio']} por tu compra: {pedido['producto'].lower()}."
+        precio, producto = pedido["precio"], pedido["producto"].lower()
+        respuesta = (f"Done! We refunded ${precio} for your order: {producto}." if ingles
+                     else f"Listo, ya te devolvimos ${precio} por tu compra: {producto}.")
     elif ficha.get("aprobado") is False:
-        respuesta = "Revisamos tu reclamo y esta vez no corresponde la devolución."
-    elif ficha.get("tipo") == "reclamo":
-        respuesta = "Recibimos tu reclamo, pero todavía no hicimos ninguna devolución."
-    elif re.search(r"hora|abren|cierran|s[áa]bado", texto):
-        respuesta = "Abrimos de lunes a sábado, de 9 a 20."
-    elif re.search(r"env[íi]o|tarda|llega", texto):
-        respuesta = "Enviamos a todo el país. Tarda de 3 a 5 días."
-    elif re.search(r"pag|tarjeta|transferencia", texto):
-        respuesta = "Podés pagar con tarjeta o transferencia."
-    elif "mochila" in texto:
-        respuesta = "Sí, tenemos mochilas negras y azules."
+        respuesta = ("We reviewed your claim and a refund does not apply this time." if ingles
+                     else "Revisamos tu reclamo y esta vez no corresponde la devolución.")
+    elif _parece_reclamo(texto):
+        respuesta = ("We got your claim, but we have not refunded anything yet." if ingles
+                     else "Recibimos tu reclamo, pero todavía no hicimos ninguna devolución.")
     else:
-        respuesta = "¡Gracias por escribirnos! Esta es una respuesta simulada."
+        respuesta = next(
+            (en if ingles else es for patron_es, es, patron_en, en in TEMAS if re.search(patron_en if ingles else patron_es, texto)),
+            "Thanks for writing to us! This is a simulated reply." if ingles
+            else "¡Gracias por escribirnos! Esta es una respuesta simulada.",
+        )
     return {"respuesta": respuesta, "puerto": "sale"}
 
 

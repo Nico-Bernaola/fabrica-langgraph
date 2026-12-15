@@ -13,7 +13,7 @@
   <nav id="niveles" aria-label="Niveles"></nav>
   <p id="objetivo" role="status"></p>
   <div class="medidor"><b id="entregados">0/0</b><span>bien resueltos</span></div>
-  <div class="medidor"><b id="costo">US$ 0</b><span>de IA cada 1.000 clientes</span></div>
+  <div class="medidor"><b id="costo">0</b><span>tokens de IA por cliente</span></div>
 </header>
 
 <main id="mundo">
@@ -40,6 +40,7 @@
 </footer>
 
 <section id="menu" aria-label="Menú de inicio">
+  <span id="idiomas" role="group" aria-label="Idioma"><button type="button" data-idioma="es" lang="es" aria-label="Español"><i aria-hidden="true"></i>ES</button><button type="button" data-idioma="en" lang="en" aria-label="English"><i aria-hidden="true"></i>EN</button></span>
   <div>
     <h1>Fábrica</h1>
     <p>Construí con máquinas y cintas un asistente que atienda clientes.</p>
@@ -47,7 +48,7 @@
     <button type="button" id="jugar-sin-ia"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. No pide clave ni gasta nada.</span></button>
     <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. La IA es simulada: no gasta nada.</span></button>
     <button type="button" class="abrir-enciclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
-    <button type="button" id="abrir-ajustes"><b>Ajustes</b><span>Sonido, pantalla y tu clave.</span></button>
+    <button type="button" id="abrir-ajustes"><b>Ajustes</b><span>Sonido, pantalla y tu IA.</span></button>
   </div>
 </section>
 
@@ -57,6 +58,7 @@
   <div class="cabeza"><h2 id="v-nombre"></h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
   <div class="hueco"><p id="v-estado" class="estado" role="status"></p><canvas id="v-dibujo" width="880" height="300" aria-hidden="true"></canvas></div>
   <p id="v-que"></p>
+  <div id="v-mensajes" class="nota" hidden></div>
   <div id="v-receta"></div>
   <dl id="v-cintas" class="tabla"></dl>
   <div class="nota ojo"><h4>Ojo con esto</h4><p id="v-ojo"></p></div>
@@ -73,6 +75,7 @@
 <dialog id="ajustes" aria-labelledby="titulo-ajustes">
   <div class="cabeza"><h2 id="titulo-ajustes">Ajustes</h2><button type="button" id="cerrar-ajustes">Listo</button></div>
   <section>
+    <label class="linea">Idioma <select id="idioma"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></label>
     <label class="linea">Volumen <input type="range" id="volumen" min="0" max="100" step="5"></label>
     <label class="linea">Velocidad al empezar <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
     <label class="linea">Textos grandes <input type="checkbox" id="grande"></label>
@@ -94,18 +97,26 @@
     </details>
   </section>
   <section id="seccion-clave">
-    <h3>Tu clave de DeepRelay</h3>
+    <h3>Tu IA</h3>
     <p id="clave-estado" role="status">Revisando…</p>
     <form id="clave-form">
-      <label for="clave-nueva">Clave nueva</label>
-      <div class="fila"><input type="password" id="clave-nueva" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="300"><button type="submit">Guardar</button></div>
+      <label class="linea">Proveedor <select id="ia-proveedor"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option><option value="otro">Otro</option></select></label>
+      <div id="ia-otro" hidden>
+        <label class="campo">Dirección <input id="ia-url" type="url" placeholder="https://api.ejemplo.com/v1" autocomplete="off" spellcheck="false" maxlength="300"></label>
+        <p class="suave">Sirve cualquier servicio compatible con OpenAI, o una IA en tu computadora como Ollama.</p>
+      </div>
+      <label class="campo">Clave <input type="password" id="clave-nueva" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="300"></label>
+      <p id="ia-donde" class="suave"><a id="ia-enlace" target="_blank" rel="noopener noreferrer">Conseguir una clave</a></p>
+      <label class="campo">Modelo <input id="ia-modelo" autocomplete="off" spellcheck="false" maxlength="120"></label>
+      <p id="ia-recomendado" class="suave">Si lo dejás vacío, se usa uno rápido y barato.</p>
+      <div class="fila"><button type="submit">Probar y guardar</button></div>
     </form>
     <div class="fila"><button type="button" id="clave-mover" hidden>Pasarla al llavero cifrado</button><button type="button" id="clave-borrar" hidden>Borrar la clave</button></div>
     <p id="clave-aviso" role="alert" hidden></p>
     <details><summary>¿Qué tan seguro es esto?</summary>
       <ul>
         <li>Se guarda cifrada en el llavero de tu sistema, no en el navegador ni en la carpeta del juego.</li>
-        <li>Una vez guardada, el juego no la vuelve a mostrar. Solo viaja a DeepRelay.</li>
+        <li>Una vez guardada, el juego no la vuelve a mostrar. Solo viaja al proveedor que elegiste.</li>
         <li>Otras páginas web no pueden leerla ni cambiarla.</li>
         <li>No te protege de un virus: un programa que corra con tu usuario podría pedírsela al llavero mientras tu sesión está abierta.</li>
       </ul>

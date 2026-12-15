@@ -1,22 +1,29 @@
-"""Dónde vive la clave de DeepRelay.
+"""Dónde vive la conexión con la IA: proveedor, dirección, modelo y clave.
 
 Lugar preferido: el llavero del sistema operativo, que la guarda cifrada y se
 abre con tu sesión. El archivo .env sigue sirviendo, pero ahí queda sin cifrar.
 La clave nunca se pone en variables de entorno, para que no la hereden otros programas.
+
+Va todo junto en una sola entrada del llavero: así nadie puede cambiar la
+dirección por otro lado y hacer que la clave viaje a un servidor ajeno.
 """
 
+import json
 import os
 import re
 import tempfile
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import keyring
 from dotenv import dotenv_values
 from keyring.errors import KeyringError, PasswordDeleteError
 
-VARIABLE = "DEEPRELAY_API_KEY"
+from proveedores import PROVEEDORES, url_valida
+
+VARIABLE = "IA_CLAVE"
 ARCHIVO = Path(__file__).parent / ".env"
-SERVICIO, USUARIO = "fabrica-langgraph", "deeprelay"
+SERVICIO, USUARIO = "fabrica-langgraph", "ia"
 # Solo llaveros que cifran. `keyring` tiene otros que guardan en texto plano.
 SEGUROS = {
     "keyring.backends.SecretService": "el llavero del sistema",
@@ -28,6 +35,16 @@ SEGUROS = {
 
 class FaltaClave(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class Conexion:
+    proveedor: str
+    url: str
+    modelo: str
+    clave: str = field(repr=False)  # que no aparezca si alguien la imprime
+    # Qué mandarle para que no razone. None: todavía no se probó.
+    extras: dict | None = None
 
 
 def opcion(nombre: str, defecto: str) -> str:
@@ -52,39 +69,58 @@ def llavero():
     return next((b for b in _candidatos() if type(b).__module__ in SEGUROS), None)
 
 
-def _del_llavero() -> str | None:
+def _del_llavero() -> Conexion | None:
     lugar = llavero()
     try:
-        return lugar.get_password(SERVICIO, USUARIO) if lugar else None
-    except KeyringError:
+        guardado = lugar.get_password(SERVICIO, USUARIO) if lugar else None
+        return Conexion(**json.loads(guardado)) if guardado else None
+    except (KeyringError, ValueError, TypeError):
         return None
 
 
-def leer() -> str:
-    clave = _del_llavero() or (dotenv_values(ARCHIVO).get(VARIABLE) or "").strip()
-    if not clave:
-        raise FaltaClave("Falta tu clave de DeepRelay. Cargala en Ajustes, desde el menú")
-    return clave
+def _del_archivo() -> Conexion | None:
+    # Se lee solo del archivo, no del entorno: la dirección decide a dónde viaja la clave.
+    datos = dotenv_values(ARCHIVO)
+    leer_ = lambda nombre: (datos.get(nombre) or "").strip()  # noqa: E731
+    if not leer_(VARIABLE):
+        return None
+    id_ = leer_("IA_PROVEEDOR").lower() or "openai"
+    proveedor = PROVEEDORES.get(id_)
+    if not proveedor:
+        return None
+    url = (leer_("IA_URL") if id_ == "otro" else proveedor.url).rstrip("/")
+    modelo = leer_("IA_MODELO") or proveedor.modelo
+    return Conexion(id_, url, modelo, leer_(VARIABLE)) if modelo and url_valida(url) else None
+
+
+def leer() -> Conexion:
+    conexion = _del_llavero() or _del_archivo()
+    if not conexion:
+        raise FaltaClave("Falta conectar una IA. Se hace en Ajustes, desde el menú")
+    return conexion
 
 
 def estado() -> dict:
     """Todo lo que la interfaz puede saber. Nunca incluye la clave."""
     lugar = llavero()
-    en_llavero = bool(_del_llavero())
-    en_archivo = bool((dotenv_values(ARCHIVO).get(VARIABLE) or "").strip())
+    en_llavero, en_archivo = _del_llavero(), _del_archivo()
+    c = en_llavero or en_archivo
     return {
         "lugar": "llavero" if en_llavero else "archivo" if en_archivo else "falta",
-        "en_archivo": en_archivo,
         "llavero": SEGUROS[type(lugar).__module__] if lugar else None,
+        "proveedor": c.proveedor if c else None,
+        "url": c.url if c else None,
+        "modelo": c.modelo if c else None,
     }
 
 
-def guardar(clave: str):
+def guardar(conexion: Conexion):
     lugar = llavero()
     if not lugar:
         raise KeyringError("No hay un llavero cifrado disponible")
-    lugar.set_password(SERVICIO, USUARIO, clave)
-    if lugar.get_password(SERVICIO, USUARIO) != clave:
+    texto = json.dumps(asdict(conexion))
+    lugar.set_password(SERVICIO, USUARIO, texto)
+    if lugar.get_password(SERVICIO, USUARIO) != texto:
         raise KeyringError("El llavero no guardó la clave")
 
 
@@ -100,10 +136,10 @@ def borrar():
 
 
 def mover_al_llavero():
-    clave = (dotenv_values(ARCHIVO).get(VARIABLE) or "").strip()
-    if not clave:
+    conexion = _del_archivo()
+    if not conexion:
         raise FaltaClave("No hay ninguna clave en el archivo .env")
-    guardar(clave)
+    guardar(conexion)
     limpiar_archivo()  # recién después de confirmar que quedó guardada
 
 

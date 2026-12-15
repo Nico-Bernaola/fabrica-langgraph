@@ -1,18 +1,20 @@
 // Qué es cada cosa de la fábrica: cartel al pasar el mouse, ventana de máquina y enciclopedia.
 import { dato, pieza } from "/web/arte.js";
+import { tr } from "/web/idioma.js";
 
 const $ = (id) => document.getElementById(id);
-export const h = (tipo, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tipo), props); e.append(...hijos.filter(Boolean)); return e; };
+// Traduce solo el textContent. Lo que va como hijo suelto se traduce antes de pasarlo.
+export const h = (tipo, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tipo), props); if (typeof props.textContent === "string") e.textContent = tr(props.textContent); e.append(...hijos.filter(Boolean)); return e; };
 
 export const DATOS = { mensaje: "Mensaje", tipo: "Consulta o reclamo", pedido: "Pedido", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
 export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["buscador", "caja", "persona"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
 export const COSAS = {
   redactor: { nombre: "Redactor", ia: true, que: "Una IA que escribe la respuesta para el cliente.",
-    lee: ["mensaje", "pedido", "plata", "revision"], da: ["respuesta"], tiempo: "1,4 s, o lo que tarde la IA", gasto: "Cerca de 1 centavo de dólar cada 1.000 mensajes",
+    lee: ["mensaje", "pedido", "plata", "revision"], da: ["respuesta"], tiempo: "1,4 s, o lo que tarde la IA", gasto: "Unos 200 tokens (pedacitos de palabra) por mensaje",
     ojo: "Solo escribe. Puede decir «te devolvimos la plata» únicamente si la Caja ya lo hizo, así que ponelo después de ella.",
-    real: "Un modelo de lenguaje, como los que usan ChatGPT o Claude.", codigo: 'add_node("redactor", redactor)', con: ["clasificador", "caja", "salida"] },
+    real: "Un modelo de lenguaje, como los que usan ChatGPT, Claude o Gemini.", codigo: 'add_node("redactor", redactor)', con: ["clasificador", "caja", "salida"] },
   clasificador: { nombre: "Clasificador", ia: true, que: "Una IA que lee el mensaje y elige por cuál de sus dos salidas mandarlo.",
-    lee: ["mensaje"], da: ["tipo"], tiempo: "1,1 s, o lo que tarde la IA", gasto: "Menos de 1 centavo de dólar cada 1.000 mensajes",
+    lee: ["mensaje"], da: ["tipo"], tiempo: "1,1 s, o lo que tarde la IA", gasto: "Unos 60 tokens (pedacitos de palabra) por mensaje",
     salidas: [["consulta", "preguntas comunes"], ["reclamo", "alguien quiere que le devuelvan la plata"]],
     ojo: "Conectá las dos salidas. Si una queda suelta, los mensajes que salgan por ahí se pierden.",
     real: "Quien atiende y deriva: «ventas por acá, reclamos por allá».", codigo: 'add_conditional_edges("clasificador", …)', con: ["redactor", "buscador"] },
@@ -27,9 +29,9 @@ export const COSAS = {
     ojo: "Ponela después del Buscador: así ves los datos del pedido antes de decidir. Los demás mensajes siguen andando mientras tanto.",
     real: "Una persona de tu equipo que aprueba las devoluciones.", codigo: 'interrupt("¿Le devolvemos la plata?")', con: ["buscador", "caja", "redactor"] },
   entrada: { nombre: "Entrada", que: "Por acá llegan los mensajes de los clientes.", lee: [], da: ["mensaje"],
-    ojo: "Tiene una sola salida: todos los mensajes arrancan por el mismo lugar.", real: "El WhatsApp, el mail o el chat de tu web.", codigo: 'add_edge(START, "clasificador")', con: ["clasificador", "redactor"] },
+    ojo: "Tiene una sola salida: todos los mensajes arrancan por el mismo lugar.", uso: "Tocala para leer qué dicen los clientes y de dónde salen.", real: "El WhatsApp, el mail o el chat de tu web.", codigo: 'add_edge(START, "clasificador")', con: ["clasificador", "redactor"] },
   salida: { nombre: "Camión", que: "Se lleva la respuesta al cliente. Acá se ve si el caso quedó bien resuelto.", lee: ["respuesta"], da: [],
-    ojo: "Si ningún Redactor escribió una respuesta, sale vacío.", real: "El envío de la respuesta por el mismo canal.", codigo: 'add_edge("redactor", END)', con: ["redactor"] },
+    ojo: "Si ningún Redactor escribió una respuesta, sale vacío.", uso: "Tocalo para leer todo lo que entregó.", real: "El envío de la respuesta por el mismo canal.", codigo: 'add_edge("redactor", END)', con: ["redactor"] },
   cinta: { nombre: "Cinta", que: "Lleva los mensajes de una máquina a la siguiente.",
     ojo: "De cada flecha sale una sola cinta, pero a una máquina le pueden llegar varias.", uso: "Arrastrá desde la flecha naranja de una máquina hasta otra. Para quitarla, tocala.",
     real: "El orden de los pasos: qué se hace después de qué.", codigo: 'add_edge("buscador", "caja")', con: ["entrada", "salida"] },
@@ -71,7 +73,7 @@ export function cartel(rect, tipo, { completo, estado, pie } = {}, demora = 120)
 }
 export function sinCartel() { clearTimeout(espera); $("cartel").hidden = true; }
 
-export function pintarEstado(e, [clase, texto]) { e.className = `estado ${clase}`; e.textContent = texto; return e; }
+export function pintarEstado(e, [clase, texto]) { e.className = `estado ${clase}`; e.textContent = tr(texto); return e; }
 
 /* ---------- Ventana de máquinas (tecla E) ---------- */
 let abierta = "redactor", contexto, demora = 0;
@@ -79,7 +81,7 @@ export const prepararEnciclopedia = (c) => (contexto = c);
 export const mirando = () => abierta;
 export function abrirEnciclopedia(tipo = abierta) {
   sinCartel(); listar(); ver(tipo);
-  const { enMenu } = contexto(tipo); $("enc-titulo").textContent = enMenu ? "Enciclopedia" : "Máquinas";
+  const { enMenu } = contexto(tipo); $("enc-titulo").textContent = tr(enMenu ? "Enciclopedia" : "Máquinas");
   $("enc-ayuda").hidden = enMenu;
   if (!$("enciclopedia").open) $("enciclopedia").showModal(); enfocar();
 }
@@ -89,7 +91,7 @@ function tomar(tipo) { const { poner } = contexto(tipo); if (poner) { $("enciclo
 function listar() {
   $("enc-lista").replaceChildren(...GRUPOS.flatMap(([titulo, tipos]) => [h("h3", { textContent: titulo }), h("div", { className: "casillas" }, ...tipos.map((t) => {
     const { bloqueada, aparece } = contexto(t), b = h("button", { type: "button", className: bloqueada ? "bloqueada" : "" }, icono(t, 52), h("span", { textContent: bloqueada ? aparece : COSAS[t].nombre }));
-    b.dataset.tipo = t; b.setAttribute("aria-label", COSAS[t].nombre + (bloqueada ? `, se desbloquea en el ${aparece.toLowerCase()}` : "")); let dedo = false;
+    b.dataset.tipo = t; b.setAttribute("aria-label", tr(COSAS[t].nombre) + (bloqueada ? ", " + tr("se desbloquea en el {}", aparece.toLowerCase()) : "")); let dedo = false;
     b.onpointerdown = (e) => (dedo = e.pointerType !== "mouse");
     b.onclick = () => { clearTimeout(demora); if (dedo || !tomar(t)) { ver(t); enfocar(); } dedo = false; };
     b.onpointerenter = (e) => { if (e.pointerType === "mouse") { clearTimeout(demora); demora = setTimeout(ver, 90, t); } }; b.onpointerleave = () => clearTimeout(demora);
@@ -103,13 +105,13 @@ function ver(tipo) {
   const d = $("enc-detalle");
   d.replaceChildren(...[
     h("h3", { className: "titulo", textContent: x.nombre }),
-    info.bloqueada && h("p", { className: "suave", textContent: `Todavía no la tenés: se desbloquea en el ${info.aparece.toLowerCase()}.` }),
+    info.bloqueada && h("p", { className: "suave", textContent: tr("Todavía no la tenés: se desbloquea en el {}.", info.aparece.toLowerCase()) }),
     h("div", { className: "presenta" }, h("span", { className: "casilla grande" }, icono(tipo, 92)), h("p", { textContent: x.que })),
     receta(x),
-    (x.tiempo || x.salidas) && tabla([x.tiempo && ["Usa IA", x.ia ? "Sí, se nota por el tanque celeste" : "No"], x.tiempo && ["Tiempo", x.tiempo], x.gasto && ["Gasto", x.gasto], ...(x.salidas ?? []).map(([s, q]) => [`Salida «${s}»`, q]), info.aparece && ["Aparece en", info.aparece]]),
+    (x.tiempo || x.salidas) && tabla([x.tiempo && ["Usa IA", x.ia ? "Sí, se nota por el tanque celeste" : "No"], x.tiempo && ["Tiempo", x.tiempo], x.gasto && ["Gasto", x.gasto], ...(x.salidas ?? []).map(([s, q]) => [tr("Salida «{}»", tr(s)), q]), info.aparece && ["Aparece en", info.aparece]]),
     nota("Cómo se usa", x.uso), nota("Ojo con esto", x.ojo, "ojo"), nota("En un negocio real sería", x.real),
     h("div", { className: "nota" }, h("h4", { textContent: "En LangGraph" }), h("code", { textContent: x.codigo })),
-    h("div", { className: "nota" }, h("h4", { textContent: "Se usa con" }), h("div", { className: "enlaces" }, ...x.con.map((t) => h("button", { type: "button", onclick: () => ver(t) }, icono(t, 34), COSAS[t].nombre)))),
+    h("div", { className: "nota" }, h("h4", { textContent: "Se usa con" }), h("div", { className: "enlaces" }, ...x.con.map((t) => h("button", { type: "button", onclick: () => ver(t) }, icono(t, 34), tr(COSAS[t].nombre))))),
     info.poner && h("button", { type: "button", className: "si poner", textContent: "Tomar para construir", onclick: () => tomar(tipo) }),
   ].filter(Boolean));
   d.scrollTop = 0;

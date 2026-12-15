@@ -26,9 +26,11 @@ Después abrí http://localhost:8123
 
 **Para probarlo no hace falta ninguna clave:** elegí «Jugar sin IA» o «Sandbox».
 
+Está en español e inglés. El idioma se cambia en el menú o en Ajustes.
+
 ## Modos
 
-- **Jugar:** tres niveles y un modo libre, con IA real. Necesita una clave de DeepRelay y gasta tokens.
+- **Jugar:** tres niveles y un modo libre, con IA real. Necesita una clave de tu proveedor de IA y gasta tokens.
 - **Jugar sin IA:** los mismos niveles con IA simulada. Comparte el progreso con «Jugar».
 - **Sandbox:** todas las máquinas, sin objetivos y con clientes al azar. IA simulada.
 
@@ -45,9 +47,20 @@ Después abrí http://localhost:8123
 | Ctrl+Z / Ctrl+Y | Deshacer / rehacer |
 | Alt+clic | Ver la ficha de una máquina |
 
-## La clave de DeepRelay
+Para leer qué dice cada cliente, tocá la Entrada. Para leer qué recibió, tocá el Camión. También podés tocar un mensaje mientras viaja.
 
-Cargala desde el juego, en **Ajustes**. Se comprueba y se guarda cifrada en el llavero de tu sistema; no queda en el navegador ni en la carpeta del proyecto.
+## Conectar tu IA
+
+En **Ajustes** elegí el proveedor y pegá tu clave:
+
+| Proveedor | Modelo si no elegís uno |
+|---|---|
+| OpenAI | `gpt-6-luna` |
+| Anthropic | `claude-haiku-5-5` |
+| Google | `gemini-3.5-flash-lite` |
+| Otro | Escribís la dirección y el modelo. Sirve cualquier servicio compatible con OpenAI, o una IA en tu computadora como Ollama |
+
+La clave se comprueba con un pedido mínimo, que gasta unos pocos tokens, y se guarda cifrada en el llavero de tu sistema; no queda en el navegador ni en la carpeta del proyecto.
 
 También se puede usar un archivo `.env` (copiá `.env.example`), pero ahí queda **sin cifrar**. Git lo ignora: no lo subas nunca.
 
@@ -55,11 +68,12 @@ El llavero no protege de un programa malicioso que ya corra con tu usuario: podr
 
 ## Headroom (opcional)
 
-Si tenés instalado [Headroom](https://pypi.org/project/headroom-ai/), las llamadas a la IA pasan por él para gastar menos tokens. Si no está, el juego habla directo con DeepRelay. Se apaga con `USAR_HEADROOM=no` en `.env`.
+Si tenés instalado [Headroom](https://pypi.org/project/headroom-ai/), las llamadas a la IA pasan por él para gastar menos tokens. Si no está, el juego habla directo con el proveedor. Con Google y con una IA local siempre habla directo. Se apaga con `USAR_HEADROOM=no` en `.env`.
 
 ## Límites
 
 - Corre solo en tu computadora. **No lo publiques en internet así como está:** no tiene usuarios, ni control de gasto, ni guarda nada en una base de datos.
+- Con IA real solo se jugó usando un servicio compatible con OpenAI. Con OpenAI, Anthropic y Google se comprobó la conexión, pero todavía no se jugó con una clave verdadera.
 - Los pedidos y las devoluciones son de mentira. No se mueve plata.
 - Se probó en Linux con GNOME y en el navegador integrado de Claude (Chromium). En macOS y Windows no se probó.
 

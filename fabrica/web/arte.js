@@ -179,6 +179,17 @@ export function flechas(g, vias, avance) {
   }
   g.stroke();
 }
+// Globo de diálogo, con la punta hacia arriba en (x, y). `e` agranda la letra en pantallas chicas.
+export function globo(g, texto, x, y, { color, izquierda, derecha, e = 1 }) {
+  const px = 15 * e, ancho = 250 * e, renglones = [""];
+  g.font = `600 ${px}px Overpass, sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
+  for (const p of texto.split(/\s+/)) { const junto = `${renglones.at(-1)} ${p}`.trim(); if (g.measureText(junto).width <= ancho || !renglones.at(-1)) renglones[renglones.length - 1] = junto; else renglones.push(p); }
+  if (renglones.length > 4) { renglones.length = 4; renglones[3] += "…"; }
+  const w = Math.max(60, ...renglones.map((r) => g.measureText(r).width)) + 24 * e, alto = renglones.length * px * 1.3 + 16 * e, a = Math.max(izquierda, Math.min(derecha - w, x - w / 2));
+  g.fillStyle = "#171310"; g.beginPath(); g.roundRect(a - 2, y + 8, w + 4, alto + 4, 6); g.fill();
+  g.fillStyle = color; g.beginPath(); g.roundRect(a, y + 10, w, alto, 5); g.moveTo(x - 9, y + 11); g.lineTo(x, y); g.lineTo(x + 9, y + 11); g.fill();
+  g.fillStyle = "#241a0c"; renglones.forEach((r, i) => g.fillText(r, a + 12 * e, y + 10 + 8 * e + px * 1.3 * (i + .5) + 1));
+}
 export function cartel(g, texto, x, y, { color = "#f3e9d8", fondo = "rgba(30,26,22,.86)", px = 14 } = {}) {
   g.font = `700 ${px}px Overpass, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
   const w = g.measureText(texto).width + 14; g.fillStyle = fondo; g.beginPath(); g.roundRect(x - w / 2, y - px * .75, w, px * 1.5, 3); g.fill();

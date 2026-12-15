@@ -1,4 +1,4 @@
-"""Pasa las llamadas a DeepRelay por Headroom, que comprime el contexto.
+"""Pasa las llamadas a la IA por Headroom, que comprime el contexto.
 
 `headroom wrap` solo envuelve programas conocidos (Claude Code, Codex...).
 Para código propio se usa `headroom proxy`, que es lo que arranca este archivo.
@@ -6,6 +6,9 @@ Para apagarlo: USAR_HEADROOM=no en el archivo .env
 
 Se conecta por un socket dentro de una carpeta privada y no por un puerto: así
 ningún otro programa puede hacerse pasar por Headroom y quedarse con la clave.
+
+Headroom solo sabe armar direcciones terminadas en /v1. La de Google no termina
+así, de modo que con Google se habla directo. Con una IA local también.
 """
 
 import atexit
@@ -21,14 +24,15 @@ from pathlib import Path
 import httpx2
 
 from claves import VARIABLE, opcion
+from proveedores import es_local
 
-DIRECTO = "https://api.deeprelay.ai/v1"
 ESPERA = 60
 
 _candado = threading.Lock()
 _proceso: subprocess.Popen | None = None
 _cliente: httpx2.Client | None = None
 _carpeta: str | None = None
+_destino = ""  # a qué proveedor apunta el Headroom que está corriendo
 _fallo = False
 
 
@@ -36,22 +40,22 @@ def _avisar(texto: str):
     print(f"[headroom] {texto}", file=sys.stderr)
 
 
-def conexion() -> tuple[str, httpx2.Client | None]:
+def conexion(directo: str) -> tuple[str, httpx2.Client | None]:
     """Dirección y cliente que tiene que usar el modelo. Arranca Headroom si hace falta."""
-    global _proceso, _cliente, _carpeta, _fallo
-    if opcion("USAR_HEADROOM", "si").lower() in ("no", "0", "false"):
-        return DIRECTO, None
+    global _proceso, _cliente, _carpeta, _destino, _fallo
+    if opcion("USAR_HEADROOM", "si").lower() in ("no", "0", "false") or not directo.endswith("/v1") or es_local(directo):
+        return directo, None
     with _candado:
-        if _cliente and _proceso and _proceso.poll() is None:
+        if _destino == directo and _cliente and _proceso and _proceso.poll() is None:
             return "http://localhost/v1", _cliente
         if _fallo:
-            return DIRECTO, None
+            return directo, None
         _limpiar()
         programa = shutil.which("headroom")
         if not programa:
             _fallo = True
-            _avisar("no está instalado; sigo directo con DeepRelay")
-            return DIRECTO, None
+            _avisar("no está instalado; sigo directo con el proveedor")
+            return directo, None
 
         _avisar("arrancando, tarda unos 15 segundos...")
         _carpeta = tempfile.mkdtemp(prefix="fabrica-")  # solo tu usuario puede entrar
@@ -62,8 +66,8 @@ def conexion() -> tuple[str, httpx2.Client | None]:
             [
                 programa, "proxy",
                 "--uds", enchufe,
-                "--openai-api-url", DIRECTO,
-                "--provider-name", "DeepRelay",
+                "--openai-api-url", directo,
+                "--provider-name", "IA",
                 "--mode", "cache",
                 "--no-ccr",  # no inyectar herramientas que nuestros agentes no conocen
                 "--no-cache",  # no repetir respuestas guardadas entre conversaciones
@@ -79,7 +83,7 @@ def conexion() -> tuple[str, httpx2.Client | None]:
         while time.monotonic() < limite and _proceso.poll() is None:
             try:
                 if cliente.get("http://localhost/livez").is_success:
-                    _cliente = cliente
+                    _cliente, _destino = cliente, directo
                     _avisar("listo")
                     return "http://localhost/v1", _cliente
             except httpx2.HTTPError:
@@ -88,8 +92,8 @@ def conexion() -> tuple[str, httpx2.Client | None]:
         cliente.close()
         _fallo = True
         _limpiar()
-        _avisar("no arrancó; sigo directo con DeepRelay")
-        return DIRECTO, None
+        _avisar("no arrancó; sigo directo con el proveedor")
+        return directo, None
 
 
 def _limpiar():

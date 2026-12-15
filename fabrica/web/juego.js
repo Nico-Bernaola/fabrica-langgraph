@@ -1,5 +1,6 @@
-import { T, cartel, cintaBase, en, flechas, maquina as dibujarMaquina, mensaje as dibujarMensaje, suelo, trazar } from "/web/arte.js";
+import { T, cartel, cintaBase, en, flechas, globo, maquina as dibujarMaquina, mensaje as dibujarMensaje, suelo, trazar } from "/web/arte.js";
 import { abrirEnciclopedia, cartel as mostrarCartel, COSAS, h, icono, mirando, pintarEstado, prepararEnciclopedia, receta, sinCartel } from "/web/enciclopedia.js";
+import { IDIOMAS, lugarNumeros, nombresEnCodigo, ponerIdioma, tr } from "/web/idioma.js";
 import { ponerVolumen, sonar } from "/web/sonido.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@ const TIPOS = {
   persona: { nombre: "Persona", puertos: ["si", "no"], min: .3 },
 };
 const PUERTO = { consulta: "consulta", reclamo: "reclamo", si: "sí", no: "no" };
+const nombre = (tipo) => tr(TIPOS[tipo].nombre), plata = (n) => "$" + n.toLocaleString(lugarNumeros());
 const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona"];
 const C = (texto) => ({ texto, es: "consulta" }), R = (texto, trampa) => ({ texto, es: "reclamo", trampa });
 const NIVELES = [
@@ -30,7 +32,7 @@ const NIVELES = [
     logro: "Un caso puede quedar esperando a una persona mientras los demás siguen andando. Eso es lo que LangGraph resuelve por vos." },
   { maquinas: TODAS, libre: true, objetivo: "Modo libre: escribí un mensaje de cliente y mirá qué hace tu fábrica. Los pedidos que existen son 1042, 1055 y 1077." },
 ];
-const SANDBOX = { maquinas: TODAS, libre: true, simulado: true, objetivo: "Sandbox: construí lo que quieras. La IA es simulada y no gasta nada. Sus respuestas son fijas." };
+const SANDBOX = { maquinas: TODAS, libre: true, simulado: true, objetivo: "Sandbox: construí lo que quieras. La IA es simulada y no gasta nada. Tocá la Entrada o el Camión para leer qué entra y qué sale." };
 const AZAR = ["¿A qué hora abren los sábados?", "¿Hacen envíos a Rosario?", "¿Puedo pagar con tarjeta?", "¿Tienen mochilas azules?", "¿Cuánto tarda un envío?", "Mi pedido 1042 llegó roto. Quiero que me devuelvan la plata.", "El pedido 1055 nunca llegó, devuélvanme el dinero.", "Quiero la plata del pedido 1077. Lo usé un año y ya me aburrió.", "Devuélvanme la plata, pero no me acuerdo el número de pedido."];
 
 function problema(m, nivel) {
@@ -65,6 +67,7 @@ const actual = () => (modo === "sandbox" ? SANDBOX : NIVELES[nivel]);
 const CASILLERO = { campaña: "fabrica", sandbox: "fabrica-sandbox" };
 let herramienta = null, conectando = null, arrastre = null, elegida = null, mouse = { x: -999, y: -999 };
 let corrida = null, velocidad = 1, tiempo = 0, flotantes = [];
+let globos = {}; // lo último que dijo un cliente (entrada) y lo último que recibió (salida)
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);
 const cintaDe = (id, puerto) => cintas.find((c) => c.desde === id && c.puerto === puerto);
@@ -148,7 +151,7 @@ function quitar(m) {
 /* ---------- Correr la fábrica ---------- */
 async function* lineas(url, cuerpo, signal) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo), signal });
-  if (!r.ok) { const { detail } = await r.json().catch(() => ({})); throw new Error(typeof detail === "string" ? detail : "La fábrica no aceptó el mensaje"); }
+  if (!r.ok) { const { detail } = await r.json().catch(() => ({})); throw new Error(tr(typeof detail === "string" ? detail : "La fábrica no aceptó el mensaje")); }
   const lector = r.body.pipeThrough(new TextDecoderStream()).getReader(); let resto = "";
   for (;;) {
     const { value, done } = await lector.read(); if (done) return;
@@ -161,52 +164,52 @@ async function escuchar(m, url, cuerpo, signal) {
     for await (const ev of lineas(url, cuerpo, signal)) {
       if (ev.tipo === "sale") m.resultados.push(ev);
       else if (ev.tipo === "pausa") m.hilo = ev.hilo;
-      else if (ev.tipo === "error") m.fallo = ev.mensaje;
+      else if (ev.tipo === "error") m.fallo = tr(ev.mensaje);
     }
-  } catch (e) { if (!signal.aborted) m.fallo = e instanceof TypeError ? "Se cortó la conexión con el servidor. Fijate que siga abierto en la terminal" : e.message; }
+  } catch (e) { if (!signal.aborted) m.fallo = e instanceof TypeError ? tr("Se cortó la conexión con el servidor. Fijate que siga abierto en la terminal") : e.message; }
 }
 
 function arrancar() {
-  const n = actual(); let mensajes = n.mensajes;
+  const n = actual(); let mensajes = n.mensajes?.map((m) => ({ ...m, texto: tr(m.texto) }));
   if (n.libre) {
     const texto = $("mensaje").value.trim();
     if (!texto && !n.simulado) return $("mensaje").focus();
-    mensajes = texto ? [{ texto }] : Array.from({ length: Number($("cantidad").value) }, () => ({ texto: AZAR[Math.floor(Math.random() * AZAR.length)] }));
+    mensajes = texto ? [{ texto }] : Array.from({ length: Number($("cantidad").value) }, () => ({ texto: tr(AZAR[Math.floor(Math.random() * AZAR.length)]) }));
   }
   if (!cintaDe("entrada", "sale")) return avisar("Primero uní la Entrada con una máquina: arrastrá desde su flecha naranja.");
   if (cintaDe("entrada", "sale").hasta === "salida") return avisar("Los mensajes irían directo al camión. Poné una máquina en el medio.");
   elegir(null); herramienta = conectando = null; $("resultado").hidden = true;
-  for (const m of maquinas) m.dentro = null;
+  globos = {}; for (const m of maquinas) m.dentro = null;
   for (const c of cintas) c.lleva = [];
   const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo }) => ({ id, tipo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
-  corrida = { control, plano, porSalir: mensajes.map((m) => ({ ...m, ficha: { mensaje: m.texto }, resultados: [], gasto: 0 })), todos: [], reloj: 9, fin: 0 };
+  corrida = { control, plano, porSalir: mensajes.map((m) => ({ ...m, ficha: { mensaje: m.texto }, resultados: [], tokens: 0 })), todos: [], reloj: 9, fin: 0 };
   corrida.total = mensajes.length; actualizar();
 }
-function detener() { corrida?.control.abort(); corrida = null; for (const m of maquinas) m.dentro = null; for (const c of cintas) c.lleva = []; flotantes = []; $("decision").hidden = true; elegir(null); actualizar(); }
+function detener() { if (corrida) ultimos = corrida.todos; corrida?.control.abort(); corrida = null; globos = {}; for (const m of maquinas) m.dentro = null; for (const c of cintas) c.lleva = []; flotantes = []; $("decision").hidden = true; elegir(null); actualizar(); }
 
 function flotar(f) {
   for (const o of flotantes) if (Math.abs(o.x - f.x) < 150 && Math.abs(o.y - f.y) < 90) o.y -= 26;
-  flotantes.push(f);
+  flotantes.push({ ...f, texto: tr(f.texto) });
 }
 function terminar(m, x, y, error) {
   if (error) m.error = error;
-  m.listo = true; if (!corrida?.muestra) setTimeout(() => sonar(m.problema ? "mal" : "bien")); m.problema = problema(m, actual());
+  m.listo = true; if (!corrida?.muestra) setTimeout(() => sonar(m.problema ? "mal" : "bien")); m.problema = tr(problema(m, actual()));
   if (corrida?.muestra) return;
-  flotar({ x, y, texto: m.problema ? "✗ " + (m.problema.length > 44 ? "Salió mal" : m.problema) : actual().libre ? "Entregado" : "✓ Resuelto", color: m.problema ? "#ff9b87" : "#a5ec86", t: 0 });
+  flotar({ x, y, texto: m.problema ? "✗ " + (m.problema.length > 44 ? tr("Salió mal") : m.problema) : actual().libre ? "Entregado" : "✓ Resuelto", color: m.problema ? "#ff9b87" : "#a5ec86", t: 0 });
   actualizar();
 }
 function avanzar(dt) {
   const c = corrida; c.reloj += dt;
   const primera = cintaDe("entrada", "sale");
   if (c.porSalir.length && c.reloj > 1.5 && !(primera.lleva.at(-1)?.d < SEPARACION)) {
-    const m = c.porSalir.shift(); c.todos.push(m); m.d = 0; primera.lleva.push(m); c.reloj = 0;
-    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, mensaje: m.texto, simulado: simulada() }, c.control.signal);
+    const m = c.porSalir.shift(); c.todos.push(m); m.d = 0; primera.lleva.push(m); c.reloj = 0; if (!c.muestra) globos.entrada = { texto: m.texto, t: 0 };
+    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, mensaje: m.texto, simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
   }
   for (const ci of cintas) {
     ci.lleva.forEach((m, i) => { m.d = Math.min(i ? ci.lleva[i - 1].d - SEPARACION : ci.via.largo, m.d + VEL * dt); });
     const m = ci.lleva[0], destino = buscar(ci.hasta);
     if (m && m.d >= ci.via.largo - .5) {
-      if (destino.id === "salida") { ci.lleva.shift(); terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
+      if (destino.id === "salida") { ci.lleva.shift(); m.entregado = true; if (!c.muestra) globos.salida = { texto: m.ficha.respuesta ?? tr("(sin respuesta)"), t: 0 }; terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
       else if (!destino.dentro) { ci.lleva.shift(); destino.dentro = m; m.t = 0; }
     }
   }
@@ -216,15 +219,15 @@ function avanzar(dt) {
     if (!m.procesado) {
       const cx = (q.x + 1.5) * T, cy = q.y * T - 8;
       if (m.resultados[0]?.maquina === q.id && m.t >= TIPOS[q.tipo].min) {
-        const { cambios } = m.resultados.shift(), { puerto, gasto, ...datos } = cambios;
+        const { cambios } = m.resultados.shift(), { puerto, tokens, ...datos } = cambios;
         if (datos.reembolsado && m.ficha.respuesta) m.avisoTemprano = true;
-        Object.assign(m.ficha, datos); m.gasto += gasto ?? 0; m.puerto = puerto; m.procesado = true;
-        const t = { clasificador: datos.tipo, buscador: datos.pedido ? datos.pedido.producto : "No hay pedido", caja: datos.reembolsado ? `Devolvió $${m.ficha.pedido.precio.toLocaleString("es-AR")}` : "Sin pedido, no paga", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita" }[q.tipo];
+        Object.assign(m.ficha, datos); m.tokens += tokens ?? 0; m.puerto = puerto; m.procesado = true;
+        const t = { clasificador: datos.tipo, buscador: datos.pedido ? datos.pedido.producto : "No hay pedido", caja: datos.reembolsado ? tr("Devolvió {}", plata(m.ficha.pedido.precio)) : "Sin pedido, no paga", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita" }[q.tipo];
         if (!corrida.muestra) { flotar({ x: cx, y: cy, texto: t, color: "#f3e9d8", t: 0 }); sonar(datos.reembolsado ? "caja" : "maquina"); actualizar(); }
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
     } else {
       const sale = cintaDe(q.id, m.puerto);
-      if (!sale) { q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8, `${TIPOS[q.tipo].nombre}: la salida${PUERTO[m.puerto] ? ` "${PUERTO[m.puerto]}"` : ""} no tiene cinta`); }
+      if (!sale) { q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8, PUERTO[m.puerto] ? tr("{}: la salida «{}» no tiene cinta", nombre(q.tipo), tr(PUERTO[m.puerto])) : tr("{}: la salida no tiene cinta", nombre(q.tipo))); }
       else if (!(sale.lleva.at(-1)?.d < SEPARACION)) { q.dentro = null; m.procesado = false; m.d = 0; sale.lleva.push(m); }
     }
   }
@@ -236,20 +239,25 @@ function cerrar() {
   const caja = $("resultado");
   if (n.libre) {
     const m = todos[0], flojos = todos.filter((x) => x.problema || !x.ficha.respuesta);
-    if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? `${flojos.length} de ${todos.length} se fueron sin respuesta` : `Los ${todos.length} recibieron respuesta` }),
-      flojos.length ? h("ul", {}, ...[...new Map(flojos.map((x) => [x.problema ?? "Ningún Redactor le contestó", x.texto]))].map(([a, b]) => h("li", {}, h("b", { textContent: a }), `“${b}”`))) : h("p", { textContent: `Devoluciones hechas: ${todos.filter((x) => x.ficha.reembolsado).length}.` }), boton("Seguir", () => (caja.hidden = true)));
+    if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? tr("{} de {} se fueron sin respuesta", flojos.length, todos.length) : tr("Los {} recibieron respuesta", todos.length) }),
+      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Seguir", () => (caja.hidden = true)));
     else caja.replaceChildren(h("h2", { textContent: m.problema ? "Algo se trabó" : "Esto recibió el cliente" }), h("p", { textContent: m.problema ?? m.ficha.respuesta ?? "Nada. El camión salió vacío: ningún Redactor escribió una respuesta." }), boton("Seguir", () => (caja.hidden = true)));
   } else if (mal.length) {
-    caja.replaceChildren(h("h2", { textContent: `${mal.length} de ${todos.length} ${mal.length === 1 ? "salió" : "salieron"} mal` }),
+    caja.replaceChildren(h("h2", { textContent: tr(mal.length === 1 ? "{} de {} salió mal" : "{} de {} salieron mal", mal.length, todos.length) }),
       h("ul", {}, ...mal.map((m) => h("li", {}, h("b", { textContent: m.problema }), `“${m.texto}”`))), boton("Arreglar la fábrica", () => (caja.hidden = true)));
   } else {
     pasados = Math.max(pasados, nivel + 1);
-    caja.replaceChildren(h("h2", { textContent: "¡Funciona!" }), h("p", { textContent: n.logro }), boton(nivel === 2 ? "Ir al modo libre" : "Siguiente nivel", () => irA(nivel + 1)));
+    caja.replaceChildren(h("h2", { textContent: "¡Funciona!" }), h("p", { textContent: n.logro }), h("details", {}, h("summary", { textContent: "Ver qué recibió cada cliente" }), charlas(todos)), boton(nivel === 2 ? "Ir al modo libre" : "Siguiente nivel", () => irA(nivel + 1)));
     guardar();
   }
   sonar(mal.length ? "mal" : "gane"); ultimos = todos; caja.hidden = false; caja.querySelector("button").focus(); actualizar();
 }
 let ultimos = [];
+// Qué dijo cada cliente y qué recibió.
+const charlas = (ms) => h("ul", { className: "charlas" }, ...ms.map((m) => h("li", { className: m.problema || !m.ficha.respuesta ? "mal" : "" },
+  h("small", { textContent: "El cliente dice" }), h("p", { textContent: m.texto }),
+  m.ficha.respuesta && h("small", { textContent: m.entregado ? "Recibió" : "Respuesta escrita, pero no le llegó" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
+  (m.problema || !m.ficha.respuesta) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor le contestó" }))));
 const boton = (texto, accion, clase = "") => h("div", { className: "fila" }, h("button", { type: "button", textContent: texto, onclick: accion, className: clase }));
 
 /* ---------- Paneles ---------- */
@@ -266,8 +274,7 @@ function pista() {
   return "Lista. Dale a Arrancar.";
 }
 function ficha(f, soloLlenos = false) {
-  const $$ = (n) => "$" + n.toLocaleString("es-AR");
-  const filas = [["El cliente dice", f.mensaje], ["Tipo", f.tipo], ["Pedido", f.pedido && `${f.pedido.producto}, ${$$(f.pedido.precio)}. Entrega: ${f.pedido.entrega}`], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Plata devuelta", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"], ["Respuesta", f.respuesta]];
+  const filas = [["El cliente dice", f.mensaje], ["Tipo", f.tipo], ["Pedido", f.pedido && tr("{}, {}. Entrega: {}", f.pedido.producto, plata(f.pedido.precio), f.pedido.entrega)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Plata devuelta", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"], ["Respuesta", f.respuesta]];
   return h("dl", { className: "ficha" }, ...filas.filter(([, v]) => v || !soloLlenos).map(([k, v]) => h("div", { className: v ? "" : "falta" }, h("dt", { textContent: k }), h("dd", { textContent: v || "todavía nada" }))));
 }
 function elegir(x) { elegida = x; pintarTarjeta(); }
@@ -275,7 +282,7 @@ function pintarTarjeta() {
   const t = $("tarjeta"), x = elegida; t.hidden = !x || !!x.tipo; if (t.hidden) return;
   const editable = !corrida;
   if (x.ficha) t.replaceChildren(h("h2", { textContent: "Lo que lleva este mensaje" }), ficha(x.ficha));
-  else t.replaceChildren(h("h2", { textContent: "Cinta" }), h("p", { textContent: `De ${TIPOS[buscar(x.desde).tipo].nombre} a ${TIPOS[buscar(x.hasta).tipo].nombre}.` }), editable && h("button", { type: "button", textContent: "Quitar cinta", onclick: () => borrarElegida() }) || "");
+  else t.replaceChildren(h("h2", { textContent: "Cinta" }), h("p", { textContent: tr("De {} a {}.", nombre(buscar(x.desde).tipo), nombre(buscar(x.hasta).tipo)) }), editable && h("button", { type: "button", textContent: "Quitar cinta", onclick: () => borrarElegida() }) || "");
 }
 
 /* ---------- Ventana de una máquina ---------- */
@@ -287,28 +294,40 @@ function estadoDe(m) {
   }
   if (m.id !== "entrada" && !cintas.some((c) => c.hasta === m.id)) return ["mal", "No le llega ninguna cinta"];
   const sueltas = TIPOS[m.tipo].puertos.filter((p) => !cintaDe(m.id, p));
-  if (sueltas.length) return ["mal", PUERTO[sueltas[0]] ? `Falta conectar: ${sueltas.map((p) => `«${PUERTO[p]}»`).join(" y ")}` : "Falta conectar su salida"];
+  if (sueltas.length) return ["mal", PUERTO[sueltas[0]] ? tr("Falta conectar: {}", sueltas.map((p) => `«${tr(PUERTO[p])}»`).join(tr(" y "))) : "Falta conectar su salida"];
   return ["bien", "Lista para trabajar"];
 }
 function abrirVentana(m) {
   sinCartel(); elegir(m); abierta = m; huella = ""; const x = COSAS[m.tipo];
-  $("v-nombre").textContent = x.nombre; $("v-que").textContent = x.que; $("v-receta").replaceChildren(receta(x)); $("v-ojo").textContent = x.ojo;
+  $("v-nombre").textContent = tr(x.nombre); $("v-que").textContent = tr(x.que); $("v-receta").replaceChildren(receta(x)); $("v-ojo").textContent = tr(x.ojo);
   vigilar(); $("ventana").showModal(); sonar("boton");
+}
+// La Entrada muestra qué dicen los clientes y de dónde salen; el Camión, qué recibió cada uno.
+function pintarMensajes(m) {
+  const v = $("v-mensajes"), n = actual(), todos = corrida?.todos ?? ultimos; v.hidden = m.id !== "entrada" && m.id !== "salida"; if (v.hidden) return;
+  if (m.id === "salida") {
+    const ms = todos.filter((x) => x.entregado).reverse();
+    return v.replaceChildren(h("h4", { textContent: "Lo que entregó" }), h("p", { className: "suave", textContent: !ms.length ? "Todavía nada. Arrancá la fábrica y acá vas a leer cada respuesta." : simulada() ? "La IA es simulada: las respuestas ya están escritas. La última va primero." : "La última va primero." }), ms.length ? charlas(ms) : "");
+  }
+  const pendientes = corrida?.porSalir ?? (todos.length ? [] : (n.mensajes ?? []).map((x) => ({ texto: tr(x.texto) })));
+  const fila = (texto, sale) => h("li", { className: sale ? "" : "espera" }, h("p", { textContent: texto }), h("small", { textContent: sale ? "Ya entró" : "Por entrar" }));
+  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.simulado ? "Son inventados. Escribí tu propio mensaje abajo, al lado de la barra, o dejalo vacío y el juego elige al azar entre unos ya escritos." : n.libre ? "Acá el cliente sos vos: escribí el mensaje abajo, al lado de la barra." : "Son inventados, y en este nivel son siempre los mismos." }),
+    todos.length + pendientes.length ? h("ul", { className: "charlas" }, ...todos.map((x) => fila(x.texto, true)), ...pendientes.map((x) => fila(x.texto, false))) : "");
 }
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
 function vigilar() {
   const m = abierta; if (!m) return;
   if (corrida && maquinas.some((q) => q.tipo === "persona" && q.dentro?.hilo)) return $("ventana").close(); // hay una decisión esperando
-  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
+  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
   if (nueva !== huella) {
     huella = nueva; pintarEstado($("v-estado"), estado);
-    const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), TIPOS[v.tipo].nombre); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
+    const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombre(v.tipo)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
     const vienen = cintas.filter((c) => c.hasta === m.id);
     $("v-cintas").replaceChildren(...[
       m.id !== "entrada" && h("div", {}, h("dt", { textContent: "Recibe de" }), h("dd", {}, ...(vienen.length ? vienen.map((c) => vecino(c.desde)) : [falta()]))),
-      ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? `Salida «${PUERTO[p]}»` : "Manda a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
+      ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Manda a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
     ].filter(Boolean));
-    $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Adentro ahora" }), ficha(m.dentro.ficha, true));
+    pintarMensajes(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Adentro ahora" }), ficha(m.dentro.ficha, true));
     $("v-quitar").hidden = !!corrida || !TIPOS[m.tipo].min; pintada = 0;
   }
   if (pintada && (!trabaja || opciones.calma)) return;
@@ -329,7 +348,7 @@ function pintarDecision() {
   const responder = (aprobado) => { const hilo = m.hilo; if (!hilo) return; m.hilo = null; escuchar(m, "/api/decidir", { hilo, aprobado }, corrida.control.signal); };
   const p = m.ficha.pedido;
   d.replaceChildren(h("h2", { textContent: "¿Le devolvemos la plata?" }), h("blockquote", { textContent: `“${m.texto}”` }),
-    h("p", { className: "dato", textContent: p ? `${p.producto}, $${p.precio.toLocaleString("es-AR")}. Entrega: ${p.entrega}.` : "No hay datos del pedido: nadie lo buscó antes de llegar acá." }),
+    h("p", { className: "dato", textContent: p ? tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) + "." : "No hay datos del pedido: nadie lo buscó antes de llegar acá." }),
     h("div", { className: "fila" }, h("button", { type: "button", className: "si", textContent: "Aprobar", onclick: () => responder(true) }), h("button", { type: "button", className: "no", textContent: "Rechazar", onclick: () => responder(false) })));
 }
 function codigo() {
@@ -341,26 +360,26 @@ function codigo() {
     if (TIPOS[m.tipo].puertos.length === 1) l.push(`fabrica.add_edge(${q(m.id)}, ${q(cs[0].hasta)})`);
     else l.push(`fabrica.add_conditional_edges("${m.id}", salida_elegida, {`, ...cs.map((c) => `    "${c.puerto}": ${q(c.hasta)},`), "})");
   }
-  return l.join("\n");
+  return nombresEnCodigo(l.join("\n"));
 }
 function irA(n) { detener(); nivel = n; ultimos = []; $("resultado").hidden = true; herramienta = null; guardar(); actualizar(); }
 
 function actualizar() {
   const n = actual();
-  $("niveles").replaceChildren(...NIVELES.map((x, i) => { const b = h("button", { type: "button", textContent: x.libre ? "∞" : i + 1, disabled: i > pasados, onclick: () => irA(i) }); b.setAttribute("aria-label", x.libre ? "Modo libre" : `Nivel ${i + 1}`); if (i === nivel) b.setAttribute("aria-current", "step"); return b; }));
-  $("objetivo").textContent = pista();
+  $("niveles").replaceChildren(...NIVELES.map((x, i) => { const b = h("button", { type: "button", textContent: x.libre ? "∞" : i + 1, disabled: i > pasados, onclick: () => irA(i) }); b.setAttribute("aria-label", x.libre ? tr("Modo libre") : tr("Nivel {}", i + 1)); if (i === nivel) b.setAttribute("aria-current", "step"); return b; }));
+  $("objetivo").textContent = tr(pista());
   const todos = corrida?.todos ?? ultimos, listos = todos.filter((m) => m.listo);
   $("niveles").hidden = !!n.simulado; $("costo").parentElement.hidden = !!n.simulado; $("cuantos").hidden = !n.simulado;
-  $("mensaje").placeholder = n.simulado ? "Escribí un mensaje, o dejalo vacío para clientes al azar" : "Escribí como si fueras un cliente";
+  $("mensaje").placeholder = tr(n.simulado ? "Escribí un mensaje, o dejalo vacío para clientes al azar" : "Escribí como si fueras un cliente");
   $("entregados").parentElement.hidden = !!n.libre;
   $("entregados").textContent = `${listos.filter((m) => !m.problema).length}/${n.mensajes?.length ?? 1}`;
-  const gasto = todos.length ? todos.reduce((s, m) => s + m.gasto, 0) / todos.length * 1000 : 0;
-  $("costo").textContent = simulada() ? "Simulada" : `US$ ${gasto.toLocaleString("es-AR", { maximumFractionDigits: 3 })}`;
-  $("costo").nextElementSibling.textContent = simulada() ? "IA, no gasta nada" : "de IA cada 1.000 clientes";
-  $("en-mano").hidden = !herramienta; $("en-mano").firstChild.textContent = herramienta ? `${TIPOS[herramienta].nombre} en la mano` : "";
+  const tokens = todos.length ? Math.round(todos.reduce((s, m) => s + m.tokens, 0) / todos.length) : 0;
+  $("costo").textContent = simulada() ? tr("Simulada") : tokens.toLocaleString(lugarNumeros());
+  $("costo").nextElementSibling.textContent = tr(simulada() ? "IA, no gasta nada" : "tokens de IA por cliente");
+  $("en-mano").hidden = !herramienta; $("en-mano").firstChild.textContent = herramienta ? tr("{} en la mano", nombre(herramienta)) : "";
   for (const b of $("barra").children) { const hay = n.maquinas.includes(b.dataset.tipo); b.classList.toggle("vacia", !hay); b.disabled = !!corrida || !hay; b.setAttribute("aria-pressed", hay && herramienta === b.dataset.tipo); }
   $("propio").hidden = !n.libre;
-  $("arrancar").textContent = corrida ? "Parar" : n.libre ? "Mandar" : "Arrancar"; $("arrancar").classList.toggle("parar", !!corrida);
+  $("arrancar").textContent = tr(corrida ? "Parar" : n.libre ? "Mandar" : "Arrancar"); $("arrancar").classList.toggle("parar", !!corrida);
   $("codigo").querySelector("pre").textContent = codigo();
   pintarTarjeta();
 }
@@ -413,19 +432,21 @@ function dibujar() {
     if (m.dentro && !m.dentro.procesado) dibujarMaquina(g, m.tipo, X, Y, opciones.calma ? .3 : tiempo, true);
     else g.drawImage(quieta(m.tipo), X - 4, Y - 4, 108, 108);
     if (m === elegida) { g.strokeStyle = "#ffa024"; g.lineWidth = 3; g.strokeRect(X - 3, Y - 3, 102, 102); }
-    cartel(g, TIPOS[m.tipo].nombre, X + 48, Y + 110);
+    cartel(g, nombre(m.tipo), X + 48, Y + 110);
     for (const p of TIPOS[m.tipo].puertos) {
       const { x: px, y: py } = posPuerto(m, p), suelto = !cintaDe(m.id, p), late = suelto && !corrida && !opciones.calma ? 1 + Math.sin(tiempo * 5) * .14 : 1;
       if (suelto || !corrida) {
         g.save(); g.translate(px + 4, py); g.scale(late, late); g.fillStyle = "#241a0c"; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = suelto ? "#ffa024" : "#8d867a"; g.beginPath(); g.arc(0, 0, 10.5, 0, 7); g.fill();
         g.strokeStyle = "#241a0c"; g.lineWidth = 3; g.beginPath(); g.moveTo(-2.5, -5); g.lineTo(3, 0); g.lineTo(-2.5, 5); g.stroke(); g.restore();
       }
-      if (PUERTO[p]) cartel(g, PUERTO[p], px + 20, py + (TIPOS[m.tipo].puertos.indexOf(p) ? 25 : -25), { px: 13 });
+      if (PUERTO[p]) cartel(g, tr(PUERTO[p]), px + 20, py + (TIPOS[m.tipo].puertos.indexOf(p) ? 25 : -25), { px: 13 });
     }
   }
   if (quitando) { const { x: a, y: b } = quitando.en; g.fillStyle = "#171513"; g.fillRect(a - 32, b - 30, 64, 11); g.fillStyle = "#ff7a62"; g.fillRect(a - 30, b - 28, 60 * Math.min(1, quitando.t / .4), 7); }
   if (enMano && mouse.x > 0 && !sobreMaquina(mouse.x, mouse.y) && !puertoCerca()) { const [a, b] = casilla(), ok = entra(a, b); g.globalAlpha = .65; dibujarMaquina(g, herramienta, a * T, b * T, tiempo, false); g.globalAlpha = 1; g.fillStyle = ok ? "rgba(124,207,91,.28)" : "rgba(255,80,50,.4)"; g.fillRect(a * T, b * T, 96, 96); }
   for (const f of flotantes) { g.globalAlpha = Math.min(1, (2.4 - f.t) * 2); cartel(g, f.texto, Math.min(COLS * T - 130, Math.max(130, f.x)), f.y - f.t * 13, { color: f.color, px: 16 }); g.globalAlpha = 1; }
+  const e = Math.min(2, Math.max(1, .8 / k));
+  for (const [id, o] of Object.entries(globos)) { const m = buscar(id); g.globalAlpha = Math.min(1, (5 - o.t) * 2); globo(g, o.texto, (m.x + 1.5) * T, m.y * T + 126, { color: id === "entrada" ? "#f0d9ab" : "#c9ecb4", izquierda: 8, derecha: COLS * T - 8, e }); g.globalAlpha = 1; }
 }
 function anillo(p) { g.strokeStyle = "#ffa024"; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 21, 0, 7); g.stroke(); }
 const casilla = () => [Math.round(mouse.x / T - 1.5), Math.round(mouse.y / T - 1.5)];
@@ -436,7 +457,7 @@ function simular() {
   for (; dt > 0; dt -= .05) {
     const p = Math.min(.05, dt); tiempo += p; seguirQuitando(p);
     if (corrida) avanzar(p * velocidad);
-    flotantes = flotantes.filter((f) => (f.t += p) < 2.4);
+    flotantes = flotantes.filter((f) => (f.t += p) < 2.4); for (const id in globos) if ((globos[id].t += p) >= 5) delete globos[id];
   }
   pintarDecision(); vigilar();
 }
@@ -538,8 +559,8 @@ function pintarBarra() {
   $("barra").replaceChildren(...opciones.barra.map((tipo, i) => {
     const b = h("button", { type: "button" }, h("kbd", { textContent: i + 1 }), tipo && icono(tipo, 36)); b.dataset.tipo = tipo ?? "";
     if (!tipo) return b;
-    b.setAttribute("aria-label", TIPOS[tipo].nombre); b.onclick = () => tomar(herramienta === tipo ? null : tipo);
-    const mostrar = (demora) => mostrarCartel(() => b.getBoundingClientRect(), tipo, { completo: true, pie: corrida ? "Pará la fábrica para poder usarla" : `Clic o tecla ${i + 1} para tomarla` }, demora);
+    b.setAttribute("aria-label", nombre(tipo)); b.onclick = () => tomar(herramienta === tipo ? null : tipo);
+    const mostrar = (demora) => mostrarCartel(() => b.getBoundingClientRect(), tipo, { completo: true, pie: corrida ? "Pará la fábrica para poder usarla" : tr("Clic o tecla {} para tomarla", i + 1) }, demora);
     b.onpointerenter = (e) => { if (e.pointerType === "mouse") mostrar(120); }; b.onpointerleave = b.onblur = sinCartel; b.onfocus = () => { if (b.matches(":focus-visible")) mostrar(0); };
     return b;
   }));
@@ -552,18 +573,20 @@ function ponerEnCasilla(n) {
 
 /* ---------- Menú de inicio ---------- */
 const PLANTA = { maquinas: [["entrada", 1, 6], ["salida", 30, 6], ["clasificador", 12, 5], ["buscador", 14, 10], ["caja", 20, 10], ["redactor", 24, 5]], cintas: [["entrada", "sale", "clasificador"], ["clasificador", "consulta", "redactor"], ["clasificador", "reclamo", "buscador"], ["buscador", "sale", "caja"], ["caja", "sale", "redactor"], ["redactor", "sale", "salida"]] };
-const muestrario = () => [0, 1, 0, 1, 1, 0].map((r) => ({ reclamo: r, texto: "", ficha: {}, resultados: [], gasto: 0 }));
+const muestrario = () => [0, 1, 0, 1, 1, 0].map((r) => ({ reclamo: r, texto: "", ficha: {}, resultados: [], tokens: 0 }));
 // En el menú no se llama a ningún servidor: cada mensaje ya trae escrito lo que le va a pasar.
 const guion = (m) => [["clasificador", { tipo: m.reclamo ? "reclamo" : "consulta", puerto: m.reclamo ? "reclamo" : "consulta" }], ...(m.reclamo ? [["buscador", { pedido: { producto: "", precio: 0 }, puerto: "sale" }], ["caja", { reembolsado: true, puerto: "sale" }]] : []), ["redactor", { respuesta: "ok", puerto: "sale" }]].map(([maquina, cambios]) => ({ maquina, cambios }));
 
+function pintarMenu() {
+  let p = 0; try { p = JSON.parse(localStorage.getItem("fabrica"))?.pasados ?? 0; } catch { /* partida dañada: empieza de cero */ }
+  $("jugar").lastChild.textContent = p >= 3 ? tr("Completaste los 3 niveles. Usa IA real.") : p ? tr("Seguí en el nivel {}. Usa IA real.", p + 1) : tr("Tres niveles para aprender jugando. Usa IA real.");
+}
 function irAlMenu() {
   detener(); modo = "menu"; document.body.classList.add("en-menu"); $("resultado").hidden = $("codigo").hidden = true; $("ver-codigo").setAttribute("aria-pressed", false);
   herramienta = conectando = arrastre = null; velocidad = 1; ultimos = [];
   maquinas = PLANTA.maquinas.map(([tipo, x, y]) => ({ id: tipo, tipo, x, y })); cintas = PLANTA.cintas.map(([desde, puerto, hasta]) => ({ desde, puerto, hasta, lleva: [] })); rutear();
   corrida = { control: new AbortController(), muestra: true, porSalir: muestrario(), todos: [], reloj: 9, fin: 0 };
-  let p = 0; try { p = JSON.parse(localStorage.getItem("fabrica"))?.pasados ?? 0; } catch { /* partida dañada: empieza de cero */ }
-  $("jugar").lastChild.textContent = p >= 3 ? "Completaste los 3 niveles. Usa IA real." : p ? `Seguí en el nivel ${p + 1}. Usa IA real.` : "Tres niveles para aprender jugando. Usa IA real.";
-  actualizar();
+  pintarMenu(); actualizar();
 }
 function entrar(cual) {
   detener(); modo = cual; document.body.classList.remove("en-menu"); ultimos = []; herramienta = null; velocidad = opciones.velocidad; $("velocidad").textContent = `×${velocidad}`; $("mensaje").value = "";
@@ -572,7 +595,7 @@ function entrar(cual) {
 $("jugar-sin-ia").onclick = () => { conIA = false; entrar("campaña"); };
 $("jugar").onclick = async () => {
   const c = await clave().catch(() => null);
-  if (c?.lugar === "falta") { abrirAjustes(); return avisoClave("Para jugar con IA real necesitás una clave. Si no tenés, tocá «Jugar sin IA»."); }
+  if (c?.lugar === "falta") { abrirAjustes(); return avisoClave("Para jugar con IA real tenés que conectar una. Si no tenés clave, tocá «Jugar sin IA»."); }
   conIA = true; entrar("campaña");
 };
 $("sandbox").onclick = () => entrar("sandbox");
@@ -580,7 +603,7 @@ $("ir-menu").onclick = irAlMenu;
 for (const b of document.querySelectorAll(".abrir-enciclopedia")) b.onclick = () => abrirEnciclopedia();
 prepararEnciclopedia((tipo) => {
   const desde = NIVELES.findIndex((n) => n.maquinas.includes(tipo));
-  return { aparece: desde >= 0 && `Nivel ${desde + 1}`, poner: modo !== "menu" && !corrida && actual().maquinas.includes(tipo) && (() => tomar(tipo)), bloqueada: modo !== "menu" && desde >= 0 && !actual().maquinas.includes(tipo), enMenu: modo === "menu" };
+  return { aparece: desde >= 0 && tr("Nivel {}", desde + 1), poner: modo !== "menu" && !corrida && actual().maquinas.includes(tipo) && (() => tomar(tipo)), bloqueada: modo !== "menu" && desde >= 0 && !actual().maquinas.includes(tipo), enMenu: modo === "menu" };
 });
 for (const d of [$("ventana"), $("enciclopedia")]) { d.onclick = (e) => { if (e.target === d || e.target.closest(".cerrar")) d.close(); }; }
 $("ventana").onclose = () => { abierta = null; if (elegida?.tipo) elegir(null); };
@@ -589,9 +612,11 @@ $("v-mas").onclick = () => { const t = abierta.tipo; $("ventana").close(); abrir
 addEventListener("click", (e) => { if (e.target.closest?.("button")) sonar("boton"); });
 
 /* ---------- Ajustes ---------- */
-const opciones = { barra: [...TODAS, null, null, null, null], volumen: 40, velocidad: 1, grande: false, calma: matchMedia("(prefers-reduced-motion: reduce)").matches };
+const opciones = { barra: [...TODAS, null, null, null, null], volumen: 40, velocidad: 1, grande: false, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
 try { Object.assign(opciones, JSON.parse(localStorage.getItem("fabrica-ajustes"))); } catch { /* se usan los de fábrica */ }
 if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...TODAS, null, null, null, null];
+if (!IDIOMAS.includes(opciones.idioma)) opciones.idioma = "es";
+ponerIdioma(opciones.idioma);
 function aplicar() {
   ponerVolumen(opciones.volumen / 100); document.body.classList.toggle("grande", opciones.grande);
   $("volumen").value = opciones.volumen; $("velocidad-inicial").value = opciones.velocidad; $("grande").checked = opciones.grande; $("calma").checked = opciones.calma;
@@ -603,36 +628,58 @@ document.addEventListener("fullscreenchange", () => ($("completa").checked = !!d
 
 async function clave(metodo = "GET", ruta = "", cuerpo) {
   const r = await fetch(`/api/clave${ruta}`, { method: metodo, headers: cuerpo ? { "Content-Type": "application/json" } : {}, body: cuerpo && JSON.stringify(cuerpo) });
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail ?? "El servidor no respondió bien");
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(tr(j.detail ?? "El servidor no respondió bien"));
   return j;
 }
-function avisoClave(t, bien = false) { const a = $("clave-aviso"); a.textContent = t; a.hidden = !t; a.className = bien ? "bien" : ""; }
+function avisoClave(t, bien = false) { const a = $("clave-aviso"); a.textContent = tr(t); a.hidden = !t; a.className = bien ? "bien" : ""; }
+const PROVEEDOR = { openai: ["OpenAI", "https://platform.openai.com/api-keys"], anthropic: ["Anthropic", "https://platform.claude.com/settings/keys"], google: ["Google", "https://aistudio.google.com/apikey"], otro: [] };
+let guardada = null; // lo último que dijo el servidor: dónde está la clave y con qué IA. Nunca la clave
 function pintarClave(c) {
-  const e = $("clave-estado"); e.className = c.lugar;
-  e.textContent = { llavero: `Guardada y cifrada en ${c.llavero}.`, archivo: "Está en el archivo .env, sin cifrar.", falta: "No hay ninguna clave guardada." }[c.lugar];
+  guardada = c; const e = $("clave-estado"); e.className = c.lugar;
+  const ia = c.proveedor && tr("Conectada a {}, modelo {}.", PROVEEDOR[c.proveedor][0] ?? new URL(c.url).host, c.modelo);
+  e.textContent = { llavero: () => `${ia} ${tr("La clave está cifrada en {}.", tr(c.llavero))}`, archivo: () => `${ia} ${tr("La clave está en el archivo .env, sin cifrar.")}`, falta: () => tr("No hay ninguna IA conectada.") }[c.lugar]();
+  $("ia-proveedor").value = c.proveedor ?? "openai"; $("ia-url").value = c.proveedor === "otro" ? c.url : ""; pintarProveedor();
   $("clave-form").hidden = !c.llavero; $("clave-mover").hidden = !(c.llavero && c.lugar === "archivo"); $("clave-borrar").hidden = c.lugar === "falta"; desarmar();
   if (!c.llavero) avisoClave("Esta computadora no tiene un llavero cifrado, así que el juego no guarda claves.");
 }
+function pintarProveedor() {
+  const id = $("ia-proveedor").value, otro = id === "otro", misma = guardada?.proveedor === id, recomendado = guardada?.recomendados[id] ?? "";
+  $("ia-otro").hidden = !otro; $("ia-url").required = $("ia-modelo").required = otro; $("ia-donde").hidden = $("ia-recomendado").hidden = otro;
+  if (!otro) $("ia-enlace").href = PROVEEDOR[id][1];
+  $("ia-modelo").value = misma && guardada.modelo !== recomendado ? guardada.modelo : ""; $("ia-modelo").placeholder = recomendado;
+  $("clave-nueva").placeholder = misma ? tr("Vacía: sigue la que ya está") : "";
+}
+$("ia-proveedor").onchange = () => { avisoClave(""); pintarProveedor(); };
 async function conClave(accion, exito) {
   avisoClave(""); const bs = $("seccion-clave").querySelectorAll("button"); bs.forEach((b) => (b.disabled = true));
   try { pintarClave(await accion()); avisoClave(exito, true); } catch (e) { avisoClave(e instanceof TypeError ? "No hay conexión con el servidor del juego." : e.message); } finally { bs.forEach((b) => (b.disabled = false)); }
 }
 $("clave-form").onsubmit = (e) => {
   e.preventDefault(); const campo = $("clave-nueva"), valor = campo.value; campo.value = ""; // no queda en la página
-  if (valor) conClave(() => clave("POST", "", { clave: valor }), "La clave funciona y quedó guardada.");
+  conClave(() => clave("POST", "", { proveedor: $("ia-proveedor").value, url: $("ia-url").value, modelo: $("ia-modelo").value, clave: valor }), "Funciona, y quedó guardada.");
 };
 $("clave-mover").onclick = () => conClave(() => clave("POST", "/mover"), "Listo: está en el llavero y la saqué del archivo .env.");
 // Lo que no se puede deshacer pide un segundo toque.
 const armados = new Map();
-function confirmar(b, pregunta, accion) { b.onclick = () => { if (armados.has(b)) { desarmar(); accion(); } else { desarmar(); armados.set(b, b.textContent); b.textContent = pregunta; b.classList.add("peligro"); } }; }
+function confirmar(b, pregunta, accion) { b.onclick = () => { if (armados.has(b)) { desarmar(); accion(); } else { desarmar(); armados.set(b, b.textContent); b.textContent = tr(pregunta); b.classList.add("peligro"); } }; }
 function desarmar() { for (const [b, t] of armados) { b.textContent = t; b.classList.remove("peligro"); } armados.clear(); }
 confirmar($("clave-borrar"), "¿Seguro? Tocá de nuevo", () => conClave(() => clave("DELETE"), "Borré la clave de esta computadora."));
-confirmar($("borrar-progreso"), "¿Seguro? No se puede deshacer", () => { localStorage.removeItem("fabrica"); localStorage.removeItem("fabrica-sandbox"); irAlMenu(); $("borrar-progreso").textContent = "Progreso borrado"; });
-async function abrirAjustes() { desarmar(); avisoClave(""); $("borrar-progreso").textContent = "Borrar niveles y sandbox"; $("ajustes").showModal(); try { pintarClave(await clave()); } catch { avisoClave("No hay conexión con el servidor del juego."); } }
+confirmar($("borrar-progreso"), "¿Seguro? No se puede deshacer", () => { localStorage.removeItem("fabrica"); localStorage.removeItem("fabrica-sandbox"); irAlMenu(); $("borrar-progreso").textContent = tr("Progreso borrado"); });
+async function abrirAjustes() { desarmar(); avisoClave(""); $("borrar-progreso").textContent = tr("Borrar niveles y sandbox"); $("ajustes").showModal(); try { pintarClave(await clave()); } catch { avisoClave("No hay conexión con el servidor del juego."); } }
 $("abrir-ajustes").onclick = abrirAjustes; $("cerrar-ajustes").onclick = () => $("ajustes").close();
 $("ajustes").onclose = () => { $("clave-nueva").value = ""; desarmar(); };
 
+/* ---------- Idioma ---------- */
+function cambiarIdioma(id) {
+  desarmar(); opciones.idioma = id; localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); ponerIdioma(id);
+  pintarIdioma(); pintarBarra(); pintarMenu(); actualizar(); if (guardada) pintarClave(guardada); avisoClave("");
+}
+function pintarIdioma() { $("idioma").value = opciones.idioma; for (const b of $("idiomas").children) b.setAttribute("aria-pressed", b.dataset.idioma === opciones.idioma); }
+for (const b of $("idiomas").children) b.onclick = () => cambiarIdioma(b.dataset.idioma);
+$("idioma").onchange = (e) => cambiarIdioma(e.target.value);
+
 /* ---------- Arranque ---------- */
+pintarIdioma();
 pintarBarra();
 $("arrancar").onclick = () => (corrida ? detener() : arrancar());
 $("propio").onsubmit = (e) => { e.preventDefault(); if (!corrida) arrancar(); };
