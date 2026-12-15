@@ -1,0 +1,15 @@
+# Secretos: nunca se suben. Solo el ejemplo vacío.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Configuración personal
+.claude/settings.local.json
+.DS_Store

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fábrica</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23302e2c'/%3E%3Cpath d='M9 7l10 9-10 9' fill='none' stroke='%23ffa024' stroke-width='6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/web/estilo.css">
+</head>
+<body>
+<header>
+  <button id="ir-menu" type="button">Menú</button>
+  <nav id="niveles" aria-label="Niveles"></nav>
+  <p id="objetivo" role="status"></p>
+  <div class="medidor"><b id="entregados">0/0</b><span>bien resueltos</span></div>
+  <div class="medidor"><b id="costo">US$ 0</b><span>de IA cada 1.000 clientes</span></div>
+</header>
+
+<main id="mundo">
+  <canvas id="fondo" aria-hidden="true"></canvas>
+  <canvas id="lienzo" aria-label="Fábrica. Construí con las máquinas de abajo."></canvas>
+  <aside id="tarjeta" class="panel" hidden></aside>
+  <section id="decision" class="panel" role="dialog" aria-label="Decisión pendiente" hidden></section>
+  <section id="resultado" class="panel" role="dialog" aria-label="Resultado" hidden></section>
+  <aside id="codigo" class="panel" hidden><h2>Tu fábrica, en código</h2><pre></pre></aside>
+</main>
+
+<footer>
+  <p id="en-mano" role="status" hidden><span></span><small><kbd>Q</kbd> para soltar</small></p>
+  <div class="rapida"><div id="barra" role="toolbar" aria-label="Barra rápida"></div><button type="button" class="abrir-enciclopedia" aria-label="Todas las máquinas (tecla E)"><kbd>E</kbd><i aria-hidden="true"></i></button></div>
+  <form id="propio" hidden>
+    <input id="mensaje" maxlength="400" autocomplete="off" aria-label="Mensaje del cliente">
+    <label id="cuantos">Al azar <select id="cantidad"><option>1</option><option selected>5</option><option>20</option></select></label>
+  </form>
+  <div class="mandos">
+    <button id="ver-codigo" type="button" aria-pressed="false">Código</button>
+    <button id="velocidad" type="button" aria-label="Velocidad">×1</button>
+    <button id="arrancar" type="button">Arrancar</button>
+  </div>
+</footer>
+
+<section id="menu" aria-label="Menú de inicio">
+  <div>
+    <h1>Fábrica</h1>
+    <p>Construí con máquinas y cintas un asistente que atienda clientes.</p>
+    <button type="button" id="jugar"><b>Jugar</b><span></span></button>
+    <button type="button" id="jugar-sin-ia"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. No pide clave ni gasta nada.</span></button>
+    <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. La IA es simulada: no gasta nada.</span></button>
+    <button type="button" class="abrir-enciclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
+    <button type="button" id="abrir-ajustes"><b>Ajustes</b><span>Sonido, pantalla y tu clave.</span></button>
+  </div>
+</section>
+
+<div id="cartel" role="tooltip" hidden></div>
+
+<dialog id="ventana" class="marco" aria-labelledby="v-nombre"><div>
+  <div class="cabeza"><h2 id="v-nombre"></h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
+  <div class="hueco"><p id="v-estado" class="estado" role="status"></p><canvas id="v-dibujo" width="880" height="300" aria-hidden="true"></canvas></div>
+  <p id="v-que"></p>
+  <div id="v-receta"></div>
+  <dl id="v-cintas" class="tabla"></dl>
+  <div class="nota ojo"><h4>Ojo con esto</h4><p id="v-ojo"></p></div>
+  <div id="v-dentro" class="nota" hidden></div>
+  <div class="fila"><button type="button" id="v-mas">Ver en la enciclopedia</button><button type="button" id="v-quitar" class="no">Quitar máquina</button></div>
+</div></dialog>
+
+<dialog id="enciclopedia" class="marco" aria-labelledby="enc-titulo"><div>
+  <div class="cabeza"><h2 id="enc-titulo">Enciclopedia</h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
+  <div class="libro"><nav id="enc-lista" aria-label="Cosas de la fábrica"></nav><article id="enc-detalle" tabindex="-1"></article></div>
+  <p id="enc-ayuda" class="suave">Clic para tomarla. Con un número del <kbd>1</kbd> al <kbd>9</kbd> la mandás a esa casilla de la barra.</p>
+</div></dialog>
+
+<dialog id="ajustes" aria-labelledby="titulo-ajustes">
+  <div class="cabeza"><h2 id="titulo-ajustes">Ajustes</h2><button type="button" id="cerrar-ajustes">Listo</button></div>
+  <section>
+    <label class="linea">Volumen <input type="range" id="volumen" min="0" max="100" step="5"></label>
+    <label class="linea">Velocidad al empezar <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
+    <label class="linea">Textos grandes <input type="checkbox" id="grande"></label>
+    <label class="linea">Reducir movimiento <input type="checkbox" id="calma"></label>
+    <label class="linea">Pantalla completa <input type="checkbox" id="completa"></label>
+  </section>
+  <section>
+    <details class="controles"><summary>Controles</summary>
+      <dl class="tabla">
+        <div><dt><kbd>E</kbd></dt><dd>Ver todas las máquinas, o cerrar la ventana</dd></div>
+        <div><dt><kbd>1</kbd> a <kbd>9</kbd></dt><dd>Tomar una máquina de la barra</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd>Soltar la de la mano, o copiar la que señalás</dd></div>
+        <div><dt>Clic</dt><dd>Poner una máquina, o abrir la que ya está</dd></div>
+        <div><dt>Clic derecho sostenido</dt><dd>Quitar una máquina o una cinta</dd></div>
+        <div><dt>Arrastrar</dt><dd>Mover una máquina, o tender una cinta desde su flecha</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>Deshacer / rehacer</dd></div>
+        <div><dt><kbd>Alt</kbd> + clic</dt><dd>Ver la ficha de una máquina</dd></div>
+      </dl>
+    </details>
+  </section>
+  <section id="seccion-clave">
+    <h3>Tu clave de DeepRelay</h3>
+    <p id="clave-estado" role="status">Revisando…</p>
+    <form id="clave-form">
+      <label for="clave-nueva">Clave nueva</label>
+      <div class="fila"><input type="password" id="clave-nueva" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="300"><button type="submit">Guardar</button></div>
+    </form>
+    <div class="fila"><button type="button" id="clave-mover" hidden>Pasarla al llavero cifrado</button><button type="button" id="clave-borrar" hidden>Borrar la clave</button></div>
+    <p id="clave-aviso" role="alert" hidden></p>
+    <details><summary>¿Qué tan seguro es esto?</summary>
+      <ul>
+        <li>Se guarda cifrada en el llavero de tu sistema, no en el navegador ni en la carpeta del juego.</li>
+        <li>Una vez guardada, el juego no la vuelve a mostrar. Solo viaja a DeepRelay.</li>
+        <li>Otras páginas web no pueden leerla ni cambiarla.</li>
+        <li>No te protege de un virus: un programa que corra con tu usuario podría pedírsela al llavero mientras tu sesión está abierta.</li>
+      </ul>
+    </details>
+  </section>
+  <section>
+    <h3>Progreso</h3>
+    <div class="fila"><button type="button" id="borrar-progreso">Borrar niveles y sandbox</button></div>
+  </section>
+</dialog>
+<script type="module" src="/web/juego.js"></script>
+</body>
+</html>
