@@ -67,6 +67,23 @@ Seleccioná un Buscador ya colocado para elegir su clase. Para buscar dos cosas,
 | Envíos | Una ciudad | Días y costo |
 | Clientes | Quién escribe, o su número de pedido | Compras y devoluciones |
 
+## Controlar el tiempo
+
+Abajo están pausa, play, ×2, ×3 y ×4. La barra espaciadora pausa y continúa. En pausa puedes abrir las máquinas, leer los mensajes y decidir con calma. Ningún caso vence: la Persona espera lo que haga falta.
+
+## Reclamos repetidos
+
+- **La Caja paga cada pedido una sola vez,** aunque llegue el mismo reclamo varias veces. Al seleccionarla se ve el registro de devoluciones.
+- **El Filtro** separa los reclamos nuevos de los repetidos, para no buscarlos ni revisarlos de nuevo. Reconoce el número de pedido. Si no hay número, solo detecta el mismo texto del mismo cliente.
+
+El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o al volver al menú. Los mensajes que escribes de a uno comparten el registro.
+
+## Lo que la IA sabe del negocio
+
+Al seleccionar un Redactor se ve un texto con el horario, los envíos y los pagos. Puedes cambiarlo por el de tu negocio, o apagar el interruptor para que ese Redactor no lo reciba. En cada mensaje figura si la IA lo recibió.
+
+La IA tiene la orden de decir «no tengo ese dato» cuando algo no está. Eso reduce los inventos, pero no los elimina: lo importante, como pagar, lo decide siempre el código. Con IA real, el texto se envía a tu proveedor: no pongas claves ni datos privados.
+
 ## Conectar tu IA
 
 **Lo más simple:** en **Ajustes**, tocá «Conectar con OpenRouter», iniciá sesión y aceptá. No hay que copiar ninguna clave. Las llamadas se pagan con el saldo de tu cuenta, y la clave que se crea viene con un tope propuesto de 5 dólares, que podés cambiar o anular en OpenRouter.

@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from fastapi.staticfiles import StaticFiles
 from langgraph.errors import GraphRecursionError
 from keyring.errors import KeyringError
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -33,8 +34,20 @@ WEB = Path(__file__).parent / "web"
 PUERTO = 8123
 LIMITE_PASOS = 12
 MAX_ESPERANDO = 200
+MAX_DIAS = 20
 registro = logging.getLogger("uvicorn.error")
 esperando: dict[str, object] = {}  # casos frenados hasta que una persona decida
+dias: dict[str, InMemoryStore] = {}  # lo que comparten los casos de un mismo «día» de la fábrica
+candado = threading.Lock()
+
+
+def memoria_de(dia: str) -> InMemoryStore:
+    with candado:
+        memoria = dias.pop(dia, None)
+        dias[dia] = memoria if memoria is not None else InMemoryStore()  # al final: se olvida primero el menos usado
+        while len(dias) > MAX_DIAS:
+            dias.pop(next(iter(dias)))
+        return dias[dia]
 
 
 @asynccontextmanager
@@ -82,8 +95,9 @@ Id = Field(pattern=r"^[a-z]+[0-9]{0,4}$")
 
 class Maquina(BaseModel):
     id: str = Id
-    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor"]
+    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor", "filtro"]
     clase: Literal["pedidos", "stock", "envios", "clientes"] = "pedidos"  # solo la usa el Buscador
+    informado: bool = True  # solo lo usa el Redactor: si recibe la información del negocio
 
 
 class Cinta(BaseModel):
@@ -95,9 +109,11 @@ class Cinta(BaseModel):
 class Envio(BaseModel):
     maquinas: list[Maquina] = Field(max_length=40)
     cintas: list[Cinta] = Field(max_length=80)
+    dia: str = Field("", max_length=40)  # los casos del mismo día comparten memoria
     ticket: str = Field("", max_length=12)
     cliente: str = Field("", max_length=60)
     mensaje: str = Field(min_length=1, max_length=400)
+    negocio: str = Field("", max_length=1500)
     simulado: bool = False  # sandbox y niveles sin IA
     idioma: Literal["es", "en"] = "es"
 
@@ -174,11 +190,13 @@ def enviar(envio: Envio):
         puertos = ("sale",) if desde == "entrada" else TIPOS[maquinas[desde]][1] if desde in maquinas else ()
         if puerto not in puertos or (hasta != "salida" and hasta not in maquinas):
             raise HTTPException(422, "Hay una cinta mal conectada")
+    hilo = uuid.uuid4().hex
     try:
-        grafo = construir(maquinas, cintas, envio.simulado, {m.id: m.clase for m in envio.maquinas})
+        grafo = construir(maquinas, cintas, envio.simulado, {m.id: m.clase for m in envio.maquinas}, memoria_de(envio.dia or hilo),
+                          {m.id for m in envio.maquinas if m.tipo == "redactor" and not m.informado})
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
-    return transmitir(grafo, {"ticket": envio.ticket, "cliente": envio.cliente, "mensaje": envio.mensaje, "idioma": envio.idioma, "tokens": 0}, uuid.uuid4().hex)
+    return transmitir(grafo, {"ticket": envio.ticket or hilo, "cliente": envio.cliente, "mensaje": envio.mensaje, "idioma": envio.idioma, "negocio": envio.negocio.strip(), "tokens": 0}, hilo)
 
 
 @app.post("/api/decidir")

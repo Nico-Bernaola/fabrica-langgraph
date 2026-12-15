@@ -97,6 +97,28 @@ La clave del usuario es lo único valioso que maneja esta app.
 
 Límite conocido: un programa malicioso con el mismo usuario puede pedirle la clave al llavero desbloqueado.
 
+### Tiempo y pausa
+
+`pausa` y `velocidad` viven en `juego.js` y solo frenan la animación: lo que el servidor ya empezó, termina igual. Con `pausa` no corre `avanzar()`, pero la cámara, las ventanas y la decisión de la Persona siguen andando. Ningún panel se cierra solo ni por tocar el terreno: fue un pedido de quien lo encargó.
+
+### Qué se muestra primero
+
+En todo panel con un mensaje van arriba, y sin scroll, quién escribe, qué dijo y la respuesta. Después, solo los datos que ya tiene: nada de filas «sin datos». Lo arma `ficha()`. En la ventana de una máquina, lo que tiene adentro va antes que su explicación.
+
+### Información del negocio
+
+Es un solo texto para toda la fábrica (`opciones.negocio`; vacío quiere decir el de ejemplo, `NEGOCIO`). Viaja en cada pedido y queda en `Ficha.negocio`. Cada Redactor tiene `informado`; las partidas viejas no lo tienen y se toma como verdadero. A los que no lo reciben, `construir()` los envuelve con `_sin_negocio()`. El Redactor anota `informado` en la ficha: dice qué recibió, no si la respuesta es cierta.
+
+La IA simulada contesta con el renglón que habla del mismo tema (`TEMAS`). No agregarle un buscador de verdad.
+
+### Reclamos repetidos
+
+`Ficha` es de un solo caso. Lo que comparten los casos va en el `Store` de LangGraph (`InMemoryStore`), uno por `dia`. El `dia` es un identificador que inventa el navegador en `empezarDia()`: se renueva con cada tanda, al detener y al volver al menú.
+
+- `caja()` anota el pedido antes de pagar. Es la protección verdadera: funciona aunque no haya Filtro.
+- `filtro()` ahorra trabajo, no protege. Reconoce por número de pedido o, sin número, por cliente y texto.
+- Mirar y anotar van juntos bajo `_candado`. Si se separan, dos reclamos a la vez cobran los dos. En un servicio real ese lugar lo ocupa una clave única en la base de datos.
+
 ## Agregar una clase de Buscador
 
 Cada Buscador tiene una `clase`, y cada clase es una función que anota su propio dato. Las partidas viejas no la tienen: se toman como `pedidos`.
@@ -165,7 +187,7 @@ Qué mirar después de un cambio: los tres niveles sin IA, los dos idiomas, que 
 - El `Origin` de las pruebas con `curl` tiene que coincidir con la dirección usada, o responde 403.
 - Google contesta 400, y no 401, cuando la clave está mal: ver `clave_rechazada()`.
 - Headroom solo arma direcciones terminadas en `/v1`. Con las demás, `compresor.py` va directo.
-- `InMemorySaver` guarda todo en memoria: al reiniciar se pierden los casos en espera.
+- `InMemorySaver` e `InMemoryStore` guardan todo en memoria: al reiniciar se pierden los casos en espera y el registro de devoluciones.
 
 ## Qué falta
 

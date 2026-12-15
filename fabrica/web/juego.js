@@ -16,18 +16,20 @@ const TIPOS = {
   buscador: { nombre: "Buscador", puertos: ["sale"], min: .8 },
   caja: { nombre: "Caja", puertos: ["sale"], min: .8 },
   persona: { nombre: "Persona", puertos: ["si", "no"], min: .3 },
+  filtro: { nombre: "Filtro", puertos: ["nuevo", "repetido"], min: .5 },
 };
-const PUERTO = { consulta: "consulta", reclamo: "reclamo", si: "sí", no: "no" };
+const PUERTO = { consulta: "consulta", reclamo: "reclamo", si: "sí", no: "no", nuevo: "nuevo", repetido: "repetido" };
 const nombre = (tipo) => tr(TIPOS[tipo].nombre), nombreDe = (m) => (m.tipo === "buscador" ? `${nombre(m.tipo)}: ${tr(cosa(m).clase)}` : nombre(m.tipo)), plata = (n) => "$" + n.toLocaleString(lugarNumeros());
-const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona"];
+const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona", "filtro"];
 const C = (cliente, texto) => ({ cliente, texto, es: "consulta" }), R = (cliente, texto, trampa) => ({ cliente, texto, es: "reclamo", trampa });
 // Lo que encontró cada clase de Buscador, en corto (flota sobre la máquina) y completo (en la ficha).
 const HALLAZGO = {
-  pedidos: { titulo: "Pedido", dato: "pedido", nada: "No hay pedido", corto: (p) => p.producto, largo: (p) => tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) },
+  pedidos: { titulo: "Pedido", dato: "pedido", nada: "No hay pedido", corto: (p) => p.producto, largo: (p) => tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) + (p.devuelto ? `. ${tr("Ya devuelto en {}", p.devuelto)}` : "") },
   stock: { titulo: "Stock", dato: "stock", nada: "Producto no encontrado", corto: (s) => tr("{} en stock", s.reduce((n, p) => n + p.unidades, 0)), largo: (s) => s.map((p) => tr("{}: {} en stock, {}", p.producto, p.unidades, plata(p.precio))).join(". ") },
   envios: { titulo: "Envío", dato: "envio", nada: "Destino no encontrado", corto: (e) => tr("{}: {} días", e.ciudad, e.dias), largo: (e) => tr("{}: {} días, {}", e.ciudad, e.dias, plata(e.costo)) },
   clientes: { titulo: "Historial", dato: "historial", nada: "Cliente nuevo", corto: (c) => tr("{} compras", c.compras), largo: (c) => tr("{}: {} compras, {} devoluciones", c.nombre, c.compras, c.devoluciones) },
 };
+const copia = (f) => (f.ya_devuelto ? tr("Ya devuelto en {}", f.ya_devuelto) : f.repetido ? tr(f.repetido.devuelto ? "Igual a {}, ya devuelto" : "Igual a {}, en curso", f.repetido.ticket) : null);
 // Si no se buscó, no hay nada; si se buscó y no apareció, se dice.
 const hallado = (f, { dato, nada, largo }) => (f[dato] ? largo(f[dato]) : f[dato] === null ? tr(nada) : null);
 const NIVELES = [
@@ -76,21 +78,24 @@ const simulada = () => modo === "sandbox" || !conIA;
 const actual = () => (modo === "sandbox" ? SANDBOX : NIVELES[nivel]);
 const CASILLERO = { campaña: "fabrica", sandbox: "fabrica-sandbox" };
 let herramienta = null, conectando = null, arrastre = null, elegida = null, mouse = { x: -99999, y: -99999 };
-let corrida = null, velocidad = 1, tiempo = 0, flotantes = [];
+let corrida = null, velocidad = 1, pausa = false, tiempo = 0, flotantes = [];
 let globos = {}; // lo último que dijo un cliente (entrada) y lo último que recibió (salida)
 const claseValida = (c) => (Object.hasOwn(CLASES, c ?? "") ? c : "pedidos"); // las partidas viejas no la tienen
+// Lo que el dueño cuenta de su tienda. Es uno solo para toda la fábrica; cada Redactor puede recibirlo o no.
+const NEGOCIO = "Abrimos de lunes a sábado, de 9 a 20.\nEnviamos a todo el país. Tarda de 3 a 5 días.\nPuedes pagar con tarjeta o transferencia.\nTenemos mochilas negras y azules.";
+const negocio = () => opciones.negocio || tr(NEGOCIO), aCiegas = (m) => m.tipo === "redactor" && m.informado === false;
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);
 const cintaDe = (id, puerto) => cintas.find((c) => c.desde === id && c.puerto === puerto);
 
 function guardar() {
-  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase }) => ({ id, tipo, x, y, clase })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados }));
+  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado }) => ({ id, tipo, x, y, clase, informado })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados }));
 }
 function cargar() {
   try {
     const g = JSON.parse(localStorage.getItem(CASILLERO[modo]));
     if (!g?.maquinas.every((m) => TIPOS[m.tipo])) throw 0;
-    ({ maquinas, cintas, numero, nivel, pasados } = g); for (const m of maquinas) if (m.tipo === "buscador") m.clase = claseValida(m.clase);
+    ({ maquinas, cintas, numero, nivel = 0, pasados = 0 } = g); for (const m of maquinas) if (m.tipo === "buscador") m.clase = claseValida(m.clase);
   } catch { maquinas = fijas(); cintas = []; numero = 1; nivel = pasados = 0; }
   rutear(); hechos = []; deshechos = []; foto = retrato();
 }
@@ -150,7 +155,7 @@ function rutear() {
 }
 // Deshacer y rehacer guardan una foto de la fábrica por cada cambio.
 let hechos = [], deshechos = [], foto = "";
-const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase }) => ({ id, tipo, x, y, clase })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
+const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado }) => ({ id, tipo, x, y, clase, informado })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
 function cambio() { rutear(); const ahora = retrato(); if (ahora !== foto) { hechos.push(foto); deshechos = []; foto = ahora; } guardar(); actualizar(); }
 function deshacer(rehacer = false) {
   const [de, a] = rehacer ? [deshechos, hechos] : [hechos, deshechos];
@@ -190,6 +195,10 @@ async function escuchar(m, url, cuerpo, signal) {
 }
 
 let ticket = 100; // el último número dado
+// Los casos de un mismo «día» comparten memoria: así la fábrica reconoce un reclamo repetido.
+// Empieza otro al iniciar una tanda nueva. Los mensajes que escribe el jugador, de a uno, siguen en el mismo.
+let dia = crypto.randomUUID(), devoluciones = [];
+function empezarDia() { dia = crypto.randomUUID(); devoluciones = []; }
 function arrancar() {
   const n = actual(); let mensajes = n.mensajes?.map((m) => ({ ...m, texto: tr(m.texto) }));
   if (n.libre) {
@@ -199,14 +208,15 @@ function arrancar() {
   }
   if (!cintaDe("entrada", "sale")) return avisar("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
   if (cintaDe("entrada", "sale").hasta === "salida") return avisar("Los mensajes irían directo al Camión. Coloca una máquina en el medio.");
-  elegir(null); herramienta = conectando = null; $("resultado").hidden = true;
+  if (!n.libre || !$("mensaje").value.trim()) empezarDia();
+  elegir(null); herramienta = conectando = null; pausa = false; $("resultado").hidden = true;
   globos = {}; for (const m of maquinas) m.dentro = null;
   for (const c of cintas) c.lleva = [];
-  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase }) => ({ id, tipo, clase })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
+  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, informado }) => ({ id, tipo, clase, informado })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
   corrida = { control, plano, porSalir: mensajes.map((m) => ({ ...m, ficha: { ticket: `T-${++ticket}`, cliente: m.cliente ?? "", mensaje: m.texto }, resultados: [], tokens: 0 })), todos: [], reloj: 9, fin: 0 };
   corrida.total = mensajes.length; actualizar();
 }
-function detener() { if (corrida) ultimos = corrida.todos; corrida?.control.abort(); corrida = null; globos = {}; for (const m of maquinas) m.dentro = null; for (const c of cintas) c.lleva = []; flotantes = []; $("decision").hidden = true; elegir(null); actualizar(); }
+function detener() { if (corrida) ultimos = corrida.todos; corrida?.control.abort(); corrida = null; pausa = false; empezarDia(); globos = {}; for (const m of maquinas) m.dentro = null; for (const c of cintas) c.lleva = []; flotantes = []; $("decision").hidden = true; elegir(null); actualizar(); }
 
 function flotar(f) {
   for (const o of flotantes) if (Math.abs(o.x - f.x) < 150 && Math.abs(o.y - f.y) < 90) o.y -= 26;
@@ -224,7 +234,7 @@ function avanzar(dt) {
   const primera = cintaDe("entrada", "sale");
   if (c.porSalir.length && c.reloj > 1.5 && !(primera.lleva.at(-1)?.d < SEPARACION)) {
     const m = c.porSalir.shift(); c.todos.push(m); m.d = 0; primera.lleva.push(m); c.reloj = 0; if (!c.muestra) globos.entrada = { titulo: rotulo(m), texto: m.texto, t: 0 };
-    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, ...m.ficha, simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
+    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, ...m.ficha, dia, negocio: negocio(), simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
   }
   for (const ci of cintas) {
     ci.lleva.forEach((m, i) => { m.d = Math.min(i ? ci.lleva[i - 1].d - SEPARACION : ci.via.largo, m.d + VEL * dt); });
@@ -243,7 +253,8 @@ function avanzar(dt) {
         const { cambios } = m.resultados.shift(), { puerto, tokens, ...datos } = cambios;
         if (datos.reembolsado && m.ficha.respuesta) m.avisoTemprano = true;
         Object.assign(m.ficha, datos); m.tokens += tokens ?? 0; m.puerto = puerto; m.procesado = true;
-        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : "Sin pedido, no paga", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita" }[q.tipo];
+        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr("Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita" }[q.tipo];
+        if (datos.reembolsado && !c.muestra) devoluciones.unshift({ ...m.ficha.pedido, ticket: m.ficha.ticket, cliente: m.cliente });
         if (!corrida.muestra) { flotar({ x: cx, y: cy, texto: t, color: "#f3e9d8", t: 0 }); sonar(datos.reembolsado ? "caja" : "maquina"); actualizar(); }
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
     } else {
@@ -259,9 +270,9 @@ function cerrar() {
   const todos = corrida.todos, mal = todos.filter((m) => m.problema), n = actual(); corrida = null;
   const caja = $("resultado");
   if (n.libre) {
-    const m = todos[0], flojos = todos.filter((x) => x.problema || !x.ficha.respuesta);
+    const m = todos[0], copias = todos.filter((x) => copia(x.ficha)).length, flojos = todos.filter((x) => x.problema || !x.ficha.respuesta);
     if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? tr("{} de {} quedaron sin respuesta", flojos.length, todos.length) : tr("Los {} recibieron respuesta", todos.length) }),
-      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
+      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) + (copias ? ` ${tr("Repetidos detectados: {}.", copias)}` : "") }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
     else caja.replaceChildren(h("h2", { textContent: m.problema ? "El mensaje se detuvo" : "Respuesta al cliente" }), charlas(todos), boton("Continuar", () => (caja.hidden = true)));
   } else if (mal.length) {
     caja.replaceChildren(h("h2", { textContent: tr("{} de {} con errores", mal.length, todos.length) }), charlas(mal), boton("Corregir la fábrica", () => (caja.hidden = true)));
@@ -297,9 +308,11 @@ function pista() {
   if (!cintaDe(r.id, "sale")) return "Ahora conecta la flecha del Redactor con el Camión.";
   return "Todo listo. Presiona Iniciar.";
 }
-function ficha(f, soloLlenos = false) {
-  const filas = [["Ticket", f.ticket], ["Cliente", f.cliente || "Tú"], ["El cliente dice", f.mensaje], ["Tipo", f.tipo], ...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"], ["Respuesta", f.respuesta]];
-  return h("dl", { className: "ficha" }, ...filas.filter(([, v]) => v || !soloLlenos).map(([k, v]) => h("div", { className: v ? "" : "falta" }, h("dt", { textContent: k }), h("dd", { textContent: v || "sin datos" }))));
+// Lo que importa primero: quién escribe, qué dijo y qué se le contestó. Después, solo los datos que ya tiene.
+function ficha(f) {
+  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Información del negocio", f.informado == null ? null : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
+  const fila = (k, v, clase = "") => h("div", { className: clase }, h("dt", { textContent: k }), h("dd", { textContent: v }));
+  return h("div", {}, caso({ cliente: f.cliente, ficha: f }), h("dl", { className: "ficha" }, fila("El cliente dice", f.mensaje), fila("Respuesta", f.respuesta || "Todavía no tiene respuesta", f.respuesta ? "respuesta" : "falta"), ...datos.filter(([, v]) => v).map(([k, v]) => fila(k, v))));
 }
 function elegir(x) { elegida = x; pintarTarjeta(); }
 function pintarTarjeta() {
@@ -336,9 +349,22 @@ function pintarClases(m) {
     b.setAttribute("aria-pressed", m.clase === id); return b;
   }));
 }
+// El Redactor: acá se le da, o no, la información del negocio.
+function pintarNegocio(m) {
+  const v = $("v-negocio"); v.hidden = m.tipo !== "redactor"; if (v.hidden) return;
+  v.replaceChildren(
+    h("label", { className: "linea" }, h("b", { textContent: "Recibe la información del negocio" }), h("input", { type: "checkbox", checked: !aCiegas(m), disabled: !!corrida, onchange: (e) => { m.informado = e.target.checked; cambio(); vigilar(); v.querySelector("input").focus(); } })),
+    h("textarea", { value: negocio(), maxLength: 1500, rows: 5, ariaLabel: tr("Información del negocio"), disabled: !!corrida || aCiegas(m), onchange: (e) => { const t = e.target.value.trim(); opciones.negocio = t === tr(NEGOCIO) ? "" : t; e.target.value = negocio(); localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); } }),
+    h("p", { className: "suave", textContent: aCiegas(m) ? "Sin esta información, la IA debe contestar que no tiene el dato." : simulada() ? "La comparten todos los Redactores. La IA simulada solo entiende horario, envíos, pagos y mochilas." : "La comparten todos los Redactores. Si un dato no está aquí, la IA debe contestar que no lo tiene." }));
+}
 // La Entrada muestra qué dicen los clientes y de dónde salen; el Camión, qué recibió cada uno.
 function pintarMensajes(m) {
-  const v = $("v-mensajes"), n = actual(), todos = corrida?.todos ?? ultimos; v.hidden = m.id !== "entrada" && m.id !== "salida"; if (v.hidden) return;
+  const v = $("v-mensajes"), n = actual(), todos = corrida?.todos ?? ultimos; v.hidden = m.id !== "entrada" && m.id !== "salida" && m.tipo !== "caja"; if (v.hidden) return;
+  if (m.tipo === "caja") {
+    return v.replaceChildren(h("h4", { textContent: "Registro de devoluciones" }), h("p", { className: "suave", textContent: devoluciones.length ? "Si llega otro reclamo por estos pedidos, la Caja no vuelve a pagar." : "Todavía no hay devoluciones. Cada pedido se paga una sola vez." }),
+      devoluciones.length ? h("ul", { className: "charlas" }, ...devoluciones.map((d) => h("li", {}, caso({ cliente: d.cliente, es: "reclamo", ficha: { ticket: d.ticket } }), h("p", { textContent: `${d.numero}: ${d.producto}, ${plata(d.precio)}` })))) : "",
+      devoluciones.length ? h("div", { className: "fila" }, h("button", { type: "button", textContent: "Vaciar registro", disabled: !!corrida, onclick: () => { empezarDia(); vigilar(); } })) : "");
+  }
   if (m.id === "salida") {
     const ms = todos.filter((x) => x.entregado).reverse();
     return v.replaceChildren(h("h4", { textContent: "Entregas" }), h("p", { className: "suave", textContent: !ms.length ? "Sin entregas. Inicia la fábrica para ver las respuestas." : simulada() ? "IA simulada: las respuestas son fijas. Las más recientes aparecen primero." : "Las más recientes aparecen primero." }), ms.length ? charlas(ms) : "");
@@ -351,8 +377,7 @@ function pintarMensajes(m) {
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
 function vigilar() {
   const m = abierta; if (!m) return;
-  if (corrida && maquinas.some((q) => q.tipo === "persona" && q.dentro?.hilo)) return $("ventana").close(); // hay una decisión esperando
-  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
+  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.informado, devoluciones.length, dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
   if (nueva !== huella) {
     huella = nueva; pintarEstado($("v-estado"), estado);
     const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombreDe(v)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
@@ -361,7 +386,7 @@ function vigilar() {
       m.id !== "entrada" && h("div", {}, h("dt", { textContent: "Recibe de" }), h("dd", {}, ...(vienen.length ? vienen.map((c) => vecino(c.desde)) : [falta()]))),
       ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Envía a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
     ].filter(Boolean));
-    pintarMensajes(m); pintarClases(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Procesando" }), ficha(m.dentro.ficha, true));
+    pintarMensajes(m); pintarClases(m); pintarNegocio(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Procesando" }), ficha(m.dentro.ficha));
     $("v-quitar").hidden = !!corrida || !TIPOS[m.tipo].min; pintada = 0;
   }
   if (pintada && (!trabaja || opciones.calma)) return;
@@ -380,7 +405,7 @@ function pintarDecision() {
   const d = $("decision"); d.hidden = !m; if (!m) return;
   sonar("llamar");
   const responder = (aprobado) => { const hilo = m.hilo; if (!hilo) return; m.hilo = null; escuchar(m, "/api/decidir", { hilo, aprobado }, corrida.control.signal); };
-  const datos = Object.values(HALLAZGO).map((b) => [b.titulo, hallado(m.ficha, b)]).filter(([, v]) => v);
+  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(m.ficha, b)]), ["Repetido", copia(m.ficha)]].filter(([, v]) => v);
   d.replaceChildren(h("h2", { textContent: "¿Aprobar la devolución?" }), caso(m), h("blockquote", { textContent: `“${m.texto}”` }),
     ...(datos.length ? datos.map(([k, v]) => h("p", { className: "dato", textContent: `${tr(k)}: ${v}.` })) : [h("p", { className: "dato", textContent: "Sin datos del caso: ningún Buscador lo consultó antes." })]),
     h("div", { className: "fila" }, h("button", { type: "button", className: "si", textContent: "Aprobar", onclick: () => responder(true) }), h("button", { type: "button", className: "no", textContent: "Rechazar", onclick: () => responder(false) })));
@@ -398,7 +423,12 @@ function codigo() {
 }
 function irA(n) { detener(); nivel = n; ultimos = []; $("resultado").hidden = true; herramienta = null; guardar(); actualizar(); }
 
+function pintarTiempo() {
+  for (const b of $("tiempo").children) { const v = Number(b.dataset.v); b.setAttribute("aria-pressed", v ? !pausa && v === velocidad : pausa); if (!v) b.disabled = !corrida; }
+  $("en-pausa").hidden = !pausa;
+}
 function actualizar() {
+  pintarTiempo();
   const n = actual();
   $("niveles").replaceChildren(...NIVELES.map((x, i) => { const b = h("button", { type: "button", textContent: x.libre ? "∞" : i + 1, disabled: i > pasados, onclick: () => irA(i) }); b.setAttribute("aria-label", x.libre ? tr("Modo libre") : tr("Nivel {}", i + 1)); if (i === nivel) b.setAttribute("aria-current", "step"); return b; }));
   $("objetivo").textContent = tr(pista());
@@ -520,7 +550,7 @@ function dibujar() {
   }
   // Los nombres van después de todas las máquinas, para que ninguna los tape.
   for (const m of maquinas) {
-    cartel(g, m.clase ? tr(CLASES[m.clase].clase) : nombre(m.tipo), m.x * T + 48, m.y * T + 110);
+    cartel(g, m.clase ? tr(CLASES[m.clase].clase) : aCiegas(m) ? tr("Redactor sin datos") : nombre(m.tipo), m.x * T + 48, m.y * T + 110);
     for (const p of TIPOS[m.tipo].puertos) if (PUERTO[p]) { const q = posPuerto(m, p); cartel(g, tr(PUERTO[p]), q.x + 20, q.y + (TIPOS[m.tipo].puertos.indexOf(p) ? 25 : -25), { px: 13 }); }
   }
   if (quitando) { const { x: a, y: b } = quitando.en; g.fillStyle = "#171513"; g.fillRect(a - 32, b - 30, 64, 11); g.fillStyle = "#ff7a62"; g.fillRect(a - 30, b - 28, 60 * Math.min(1, quitando.t / .4), 7); }
@@ -537,8 +567,9 @@ let antes = performance.now();
 function simular() {
   const ahora = performance.now(); let dt = Math.min(2, (ahora - antes) / 1000); antes = ahora;
   for (; dt > 0; dt -= .05) {
-    const p = Math.min(.05, dt); tiempo += p; seguirQuitando(p); caminar(p);
-    if (corrida) avanzar(p * velocidad);
+    const p = Math.min(.05, dt); seguirQuitando(p); caminar(p);
+    if (pausa) continue; // en pausa se puede mirar todo, y los carteles quedan quietos para leerlos
+    tiempo += p; if (corrida) avanzar(p * velocidad);
     flotantes = flotantes.filter((f) => (f.t += p) < 2.4); for (const id in globos) if ((globos[id].t += p) >= 5) delete globos[id];
   }
   pintarDecision(); vigilar();
@@ -598,7 +629,7 @@ lienzo.onpointerdown = (e) => {
   }
   if (e.button === 1) { e.preventDefault(); lienzo.setPointerCapture(e.pointerId); paneo = { x: e.clientX, y: e.clientY }; return; }
   if (e.button === 2) { lienzo.setPointerCapture(e.pointerId); return empezarAQuitar(); }
-  if (e.button) return; lienzo.setPointerCapture(e.pointerId); $("resultado").hidden = true;
+  if (e.button) return; lienzo.setPointerCapture(e.pointerId);
   if (corrida) { const m = sobreMaquina(mouse.x, mouse.y); const s = mensajeCerca(); if (!s) porAbrir = m; if (!s && !m) paneo = { x: e.clientX, y: e.clientY }; return elegir(s ?? null); }
   // Con una máquina en la mano, tocar otra máquina o una flecha sigue funcionando.
   const p = puertoCerca(), m = sobreMaquina(mouse.x, mouse.y);
@@ -648,10 +679,12 @@ lienzo.onpointercancel = (e) => { dedos.delete(e.pointerId); paneo = quitando = 
 lienzo.onpointerleave = () => { encima = null; sinCartel(); if (!conectando && !arrastre) mouse = { x: -99999, y: -99999 }; };
 lienzo.oncontextmenu = (e) => e.preventDefault();
 addEventListener("keydown", (e) => {
-  if ($("ajustes").open || e.target.matches("input, select") || e.altKey) return;
+  if ($("ajustes").open || e.target.matches("input, select, textarea") || e.altKey) return;
   const tecla = e.key.toLowerCase(), ventana = [$("ventana"), $("enciclopedia")].find((d) => d.open);
   if (e.ctrlKey || e.metaKey) { if (!ventana && modo !== "menu" && (tecla === "z" || tecla === "y")) { e.preventDefault(); deshacer(tecla === "y" || e.shiftKey); } return; }
   const n = "123456789".indexOf(e.key);
+  // El espacio pausa, aunque el último botón tocado siga enfocado. Adentro de un panel, elige el botón como siempre.
+  if (e.key === " " && modo !== "menu" && !ventana && !e.target.closest?.(".panel")) { e.preventDefault(); if (!e.repeat && corrida) ponerTiempo(pausa ? velocidad : 0); return; }
   if (tecla === "e") return ventana ? ventana.close() : abrirEnciclopedia();
   if (modo === "menu") return;
   if (ventana === $("ventana")) { if (e.key === "Delete") borrarElegida(); return; }
@@ -664,7 +697,7 @@ addEventListener("keydown", (e) => {
   else if (n >= 0) tomar(opciones.barra[n] === herramienta ? null : opciones.barra[n]);
 });
 
-addEventListener("keyup", (e) => apretadas.delete(e.key.toLowerCase())); addEventListener("blur", () => apretadas.clear());
+addEventListener("keyup", (e) => { apretadas.delete(e.key.toLowerCase()); if (e.key === " " && modo !== "menu" && e.target.matches?.("footer button, header button, #camara button")) e.preventDefault(); }); addEventListener("blur", () => apretadas.clear());
 $("acercar").onclick = () => acercar(1.3); $("alejar").onclick = () => acercar(1 / 1.3); $("centrar").onclick = centrar;
 
 /* ---------- Barra rápida y máquina en la mano ---------- */
@@ -705,7 +738,7 @@ function irAlMenu() {
   centrar(); pintarMenu(); actualizar();
 }
 function entrar(cual) {
-  detener(); modo = cual; document.body.classList.remove("en-menu"); ultimos = []; herramienta = null; velocidad = opciones.velocidad; $("velocidad").textContent = `×${velocidad}`; $("mensaje").value = "";
+  detener(); modo = cual; document.body.classList.remove("en-menu"); ultimos = []; herramienta = null; velocidad = opciones.velocidad; $("mensaje").value = "";
   cargar(); centrar(); actualizar();
 }
 $("jugar-sin-ia").onclick = () => { conIA = false; entrar("campaña"); };
@@ -728,9 +761,10 @@ $("v-mas").onclick = () => { const t = abierta.tipo; $("ventana").close(); abrir
 addEventListener("click", (e) => { if (e.target.closest?.("button")) sonar("boton"); });
 
 /* ---------- Ajustes ---------- */
-const opciones = { barra: [...TODAS, null, null, null, null], volumen: 40, velocidad: 1, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
+const opciones = { barra: [...TODAS, null, null, null], volumen: 40, velocidad: 1, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
 try { Object.assign(opciones, JSON.parse(localStorage.getItem("fabrica-ajustes"))); } catch { /* se usan los de fábrica */ }
-if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...TODAS, null, null, null, null];
+for (const t of TODAS) if (!opciones.barra.includes(t) && opciones.barra.includes(null)) opciones.barra[opciones.barra.indexOf(null)] = t; // máquinas nuevas
+if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...TODAS, null, null, null];
 if (opciones.grande) opciones.tamano = 1.18; delete opciones.grande; // así se guardaba antes
 if (![...$("tamano").options].some((o) => Number(o.value) === opciones.tamano)) opciones.tamano = 1;
 if (!IDIOMAS.includes(opciones.idioma)) opciones.idioma = "es";
@@ -810,6 +844,7 @@ pintarIdioma();
 pintarBarra();
 $("arrancar").onclick = () => (corrida ? detener() : arrancar());
 $("propio").onsubmit = (e) => { e.preventDefault(); if (!corrida) arrancar(); };
-$("velocidad").onclick = () => { velocidad = { 1: 2, 2: 4, 4: 1 }[velocidad]; $("velocidad").textContent = `×${velocidad}`; };
+function ponerTiempo(v) { pausa = !v && !!corrida; if (v) velocidad = v; pintarTiempo(); }
+for (const b of $("tiempo").children) b.onclick = () => ponerTiempo(Number(b.dataset.v));
 $("ver-codigo").onclick = () => { const p = $("codigo"); p.hidden = !p.hidden; $("ver-codigo").setAttribute("aria-pressed", !p.hidden); };
 aplicar(); irAlMenu(); volverDeOpenRouter(); const medidor = new ResizeObserver(() => { medir(); dibujar(); }); medidor.observe(lienzo); medidor.observe(document.querySelector("footer")); medir(); document.fonts.ready.then(() => requestAnimationFrame(cuadro));

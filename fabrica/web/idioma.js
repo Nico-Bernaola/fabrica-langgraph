@@ -2,8 +2,8 @@
 // tr("Nivel {}", 2) busca el texto y reemplaza cada {}. Lo que no está queda en español.
 const EN = {
   // Máquinas y salidas
-  "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Cinta": "Belt", "Mensaje": "Message",
-  "consulta": "question", "reclamo": "claim", "sí": "yes", "no": "no",
+  "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Cinta": "Belt", "Mensaje": "Message",
+  "consulta": "question", "reclamo": "claim", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated",
 
   // Mensajes de clientes
   "¿A qué hora abren los sábados?": "What time do you open on Saturdays?",
@@ -50,7 +50,8 @@ const EN = {
   "Conecta la Entrada a una máquina: arrastra desde su flecha naranja.": "First connect the Entrance to a machine: drag from its orange arrow.",
   "Los mensajes irían directo al Camión. Coloca una máquina en el medio.": "Messages would go straight to the truck. Put a machine in between.",
   "Error": "Went wrong", "Entregado": "Delivered", "✓ Resuelto": "✓ Solved", "No hay pedido": "No order", "Producto no encontrado": "Product not found", "Destino no encontrado": "Destination not found", "Cliente nuevo": "New customer", "{} en stock": "{} in stock", "{}: {} en stock, {}": "{}: {} in stock, {}", "{}: {} días": "{}: {} days", "{}: {} días, {}": "{}: {} days, {}", "{} compras": "{} purchases", "{}: {} compras, {} devoluciones": "{}: {} purchases, {} refunds", "Devolución: {}": "Refunded {}", "Sin pedido, no paga": "No order, no payment", "Aprobado": "Approved", "Rechazado": "Rejected", "Respuesta escrita": "Reply written",
-  "{} de {} quedaron sin respuesta": "{} of {} left without a reply", "Los {} recibieron respuesta": "All {} got a reply", "Ningún Redactor escribió una respuesta": "No Writer replied to them", "Devoluciones hechas: {}.": "Refunds made: {}.",
+  "{} de {} quedaron sin respuesta": "{} of {} left without a reply", "Los {} recibieron respuesta": "All {} got a reply", "Ningún Redactor escribió una respuesta": "No Writer replied to them", "Devoluciones hechas: {}.": "Refunds made: {}.", "Repetidos detectados: {}.": "Repeats caught: {}.", "Ya devuelto en {}": "Already refunded in {}", "Igual a {}": "Same as {}", "Igual a {}, ya devuelto": "Same as {}, already refunded", "Igual a {}, en curso": "Same as {}, in progress", "Repetido": "Repeat",
+  "Registro de devoluciones": "Refund log", "Si llega otro reclamo por estos pedidos, la Caja no vuelve a pagar.": "If another claim comes in for these orders, the Cashier won't pay again.", "Todavía no hay devoluciones. Cada pedido se paga una sola vez.": "No refunds yet. Each order is paid only once.", "Vaciar registro": "Clear log",
   "Continuar": "Continue", "Ticket": "Ticket", "Cliente": "Customer", "Tú": "You", "sin clasificar": "unsorted",
   "El mensaje se detuvo": "Something got stuck", "Respuesta al cliente": "This is what the customer got",
   "{} de {} con errores": "{} of {} went wrong", "Corregir la fábrica": "Fix the factory", "¡Nivel completado!": "It works!", "Ir al modo libre": "Go to free mode", "Siguiente nivel": "Next level",
@@ -62,8 +63,12 @@ const EN = {
   "Detén la fábrica para quitar objetos.": "Stop the factory to remove things.", "La Entrada y el Camión no se pueden quitar.": "The Entrance and the Truck can't be removed.",
   "No hay espacio. Deja una casilla libre alrededor de cada máquina.": "It doesn't fit there. Leave one free tile around each machine.",
 
+  // Información del negocio
+  "Abrimos de lunes a sábado, de 9 a 20.\nEnviamos a todo el país. Tarda de 3 a 5 días.\nPuedes pagar con tarjeta o transferencia.\nTenemos mochilas negras y azules.": "We are open Monday to Saturday, 9 am to 8 pm.\nWe ship nationwide. It takes 3 to 5 days.\nYou can pay by card or bank transfer.\nWe have black and blue backpacks.",
+  "Recibe la información del negocio": "Gets the business info", "Información del negocio": "Business info", "La IA la recibió": "The AI got it", "La IA no la recibió": "The AI didn't get it", "Redactor sin datos": "Writer, no info",
+  "Sin esta información, la IA debe contestar que no tiene el dato.": "Without this info, the AI should say it doesn't have the answer.", "La comparten todos los Redactores. La IA simulada solo entiende horario, envíos, pagos y mochilas.": "Shared by all Writers. The simulated AI only understands hours, shipping, payments and backpacks.", "La comparten todos los Redactores. Si un dato no está aquí, la IA debe contestar que no lo tiene.": "Shared by all Writers. If something isn't here, the AI should say it doesn't have it.",
   // Ficha, tarjeta y decisión
-  "El cliente dice": "Customer says", "Tipo": "Type", "Pedido": "Order", "Revisión": "Review", "Dinero devuelto": "Money returned", "Respuesta": "Reply", "Sí": "Yes", "No": "No", "sin datos": "nothing yet",
+  "El cliente dice": "Customer says", "Tipo": "Type", "Pedido": "Order", "Revisión": "Review", "Dinero devuelto": "Money returned", "Respuesta": "Reply", "Sí": "Yes", "No": "No", "Todavía no tiene respuesta": "No reply yet",
   "{}, {}. Entrega: {}": "{}, {}. Delivery: {}", "Contenido del mensaje": "What this message carries", "De {} a {}.": "From {} to {}.", "Quitar cinta": "Remove belt",
   "¿Aprobar la devolución?": "Do we give the money back?", "Sin datos del caso: ningún Buscador lo consultó antes.": "No data on this case: no Finder looked it up first.", "Aprobar": "Approve", "Rechazar": "Reject",
 
@@ -83,7 +88,7 @@ const EN = {
   // Barra, medidores y controles
   "Simulada": "Simulated", "IA sin costo": "AI, costs nothing", "tokens de IA por cliente": "AI tokens per customer", "resueltos": "solved",
   "Escribe un mensaje o déjalo vacío para mensajes al azar": "Write a message, or leave it empty for random customers", "Escribe un mensaje de cliente": "Write as if you were a customer",
-  "{} en la mano": "{} in hand", "para soltar": "to drop", "Detener": "Stop", "Enviar": "Send", "Iniciar": "Start", "Código": "Code", "Velocidad": "Speed", "Al azar": "Random", "Menú": "Menu", "Niveles": "Levels",
+  "{} en la mano": "{} in hand", "para soltar": "to drop", "Detener": "Stop", "Enviar": "Send", "Iniciar": "Start", "Código": "Code", "Tiempo": "Time", "Pausa": "Pause", "Velocidad normal": "Normal speed", "En pausa": "Paused", "Espacio": "Space", "Pausar o continuar": "Pause or resume", "Al azar": "Random", "Menú": "Menu", "Niveles": "Levels",
   "Detén la fábrica para usarla": "Stop the factory to use it", "Clic o tecla {} para tomarla": "Click or press {} to take it",
   "Fábrica. Construye con las máquinas de la barra.": "Factory. Build with the machines below.", "Decisión pendiente": "Pending decision", "Resultado": "Result", "Tu fábrica, en código": "Your factory, as code", "Barra rápida": "Quick bar", "Todas las máquinas (tecla E)": "All machines (E key)", "Mensaje del cliente": "Customer message",
 
@@ -103,12 +108,15 @@ const EN = {
   "Cómo se usa": "How to use it", "En un negocio real": "In a real business it would be", "En LangGraph": "In LangGraph", "Se usa con": "Used with", "Construir": "Take it to build",
 
   "Una IA que escribe la respuesta para el cliente.": "An AI that writes the reply to the customer.", "1,4 s, o lo que tarde la IA": "1.4 s, or however long the AI takes", "Unos 200 tokens (fragmentos de palabra) por mensaje": "About 200 tokens (bits of words) per message",
-  "Solo escribe. Para que confirme una devolución, colócalo después de la Caja.": "It only writes. It can say “we refunded you” only if the Cashier already did, so place it after the Cashier.",
+  "Solo sabe lo que recibe: los datos del mensaje y la información del negocio, que puedes editar al seleccionarlo. Para que confirme una devolución, colócalo después de la Caja.": "It only knows what it gets: the data on the message and the business info, which you can edit by clicking it. To confirm a refund, place it after the Cashier.",
   "Un modelo de lenguaje, como los que usan ChatGPT, Claude o Gemini.": "A language model, like the ones behind ChatGPT, Claude or Gemini.", 'add_node("redactor", redactor)': 'add_node("writer", writer)',
   "Una IA que lee el mensaje y elige por cuál de sus dos salidas enviarlo.": "An AI that reads the message and picks which of its two outputs to send it through.", "1,1 s, o lo que tarde la IA": "1.1 s, or however long the AI takes", "Unos 60 tokens (fragmentos de palabra) por mensaje": "About 60 tokens (bits of words) per message",
   "preguntas comunes": "ordinary questions", "el cliente pide una devolución": "someone wants their money back",
   "Conecta las dos salidas. Si una queda suelta, sus mensajes se pierden.": "Connect both outputs. If one is left loose, messages leaving through it are lost.",
   "La recepción que deriva cada caso al área correcta.": "Whoever answers and redirects: “sales this way, claims that way”.", 'add_conditional_edges("clasificador", …)': 'add_conditional_edges("sorter", …)',
+  "Nuevo o repetido": "New or repeated", "Separa los reclamos nuevos de los que ya entraron antes.": "Splits new claims from the ones that already came in.", "0,5 s": "0.5 s", "es la primera vez que llega": "first time it comes in", "ya hay un ticket por lo mismo": "there's already a ticket for it",
+  "Es el mismo reclamo si tiene el mismo número de pedido. Sin número, solo lo detecta si el cliente repite el mismo texto.": "It's the same claim if it has the same order number. With no number, it only catches it when the customer repeats the same text.", "Colócalo después de la salida «reclamo» del Clasificador. Envía los repetidos directo al Redactor.": "Place it after the Sorter's “claim” output. Send repeats straight to the Writer.",
+  "El control que evita atender y pagar dos veces el mismo caso.": "The check that keeps you from handling and paying the same case twice.", "compile(store=memoria)": "compile(store=memory)",
   "Consulta un sistema de la tienda y anota el resultado en el mensaje.": "Checks one of the store's systems and writes the result on the message.",
   "Selecciónalo para elegir qué busca: pedidos, stock, envíos o clientes.": "Click it to choose what it looks up: orders, stock, shipping or customers.", "Cada Buscador busca una sola clase de dato. Para buscar dos, coloca dos Buscadores seguidos.": "Each Finder looks up one kind of data. To look up two, place two Finders in a row.",
   "Pedidos": "Orders", "Stock": "Stock", "Envíos": "Shipping", "Envío": "Shipping", "Clientes": "Customers", "Historial": "History", "Clase «{}»": "“{}” type",
@@ -116,7 +124,7 @@ const EN = {
   "Necesita el nombre de un producto en el mensaje. Hay mochilas, auriculares, zapatillas y lámparas.": "It needs a product name in the message. There are backpacks, headphones, sneakers and lamps.", "Necesita una ciudad en el mensaje. Hay envíos a Rosario, Córdoba y Mendoza.": "It needs a city in the message. The store ships to Boston, Denver and Miami.", "Colócalo antes de la Persona: el historial ayuda a decidir. El Redactor no lo lee.": "Place it before the Person: the history helps you decide. The Writer doesn't read it.", "0,8 s": "0.8 s",
   "Necesita un número de 4 cifras en el mensaje. Si no lo encuentra, el mensaje continúa sin pedido.": "It needs a 4-digit number in the message. If there isn't one, the message moves on without an order.",
   "Una consulta a la base de datos de tu negocio.": "A query to your business database.", 'add_node("buscador", buscar_pedido)': 'add_node("finder", find_order)',
-  "Devuelve el dinero al cliente.": "Gives the customer their money back.", "Paga a cualquier mensaje que tenga un pedido, aunque sea una trampa. Sin pedido, no paga.": "It's obedient: it pays anyone who arrives with an order, even if it's a scam. No order, no payment.",
+  "Devuelve el dinero al cliente.": "Gives the customer their money back.", "Paga cualquier pedido, aunque sea una trampa, pero nunca dos veces el mismo. Sin pedido, no paga.": "It pays any order, even a scam, but never the same one twice. No order, no payment.",
   "Un sistema de pagos, como Mercado Pago o Stripe.": "A payment system, like Stripe or PayPal.", 'add_node("caja", caja)': 'add_node("cashier", cashier)',
   "Detiene el mensaje hasta que decidas si se aprueba.": "Holds the message until you decide whether to approve it.", "Hasta que decidas": "As long as you take to decide", "lo aprobaste": "you approved it", "lo rechazaste": "you rejected it",
   "Colócala después del Buscador para ver los datos del pedido antes de decidir. Los demás mensajes no se detienen.": "Place it after the Finder, so you see the order details before deciding. Other messages keep moving meanwhile.",
@@ -154,7 +162,7 @@ const EN = {
   "Esta computadora no tiene un llavero cifrado. No se guardó la clave": "This computer has no encrypted keychain, so it won't be saved", "El llavero no respondió. Comprueba que esté desbloqueado": "The keychain didn't respond. Check that it's unlocked",
 };
 // Los nombres que aparecen en el panel de código.
-const CODIGO = { redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
+const CODIGO = { redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", filtro: "filter", nuevo: "new", repetido: "repeated", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
 
 export const IDIOMAS = ["es", "en"];
 let idioma = "es";

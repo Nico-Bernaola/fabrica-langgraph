@@ -5,11 +5,14 @@ Todas reciben la ficha del cliente y devuelven solo lo que anotan en ella.
 
 import operator
 import re
+import threading
 import unicodedata
 from typing import Annotated, TypedDict
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.store.base import BaseStore
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import interrupt
 
 from modelo import crear_modelo
@@ -60,15 +63,19 @@ class Ficha(TypedDict, total=False):
     cliente: str  # quién escribe; vacío si no se sabe
     mensaje: str
     idioma: str  # "es" o "en"
+    negocio: str  # lo que el dueño escribió sobre su tienda
     tipo: str
     # Lo que anota cada clase de Buscador. None: buscó y no encontró.
     pedido: dict | None
     stock: list[dict] | None
     envio: dict | None
     historial: dict | None
+    repetido: dict | None  # el ticket que ya reclamaba lo mismo
     aprobado: bool | None
     reembolsado: bool
+    ya_devuelto: str | None  # el ticket en el que ya se había pagado este pedido
     respuesta: str
+    informado: bool  # si el Redactor recibió la información del negocio
     puerto: str  # por qué salida se va de la máquina
     tokens: Annotated[int, operator.add]
 
@@ -98,8 +105,12 @@ def _sin_acentos(texto: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if not unicodedata.combining(c))
 
 
-def buscar_pedido(ficha: Ficha):
-    return {"pedido": PEDIDOS[ficha["idioma"]].get(_numero(ficha)), "puerto": "sale"}
+def buscar_pedido(ficha: Ficha, store: BaseStore):
+    pedido = PEDIDOS[ficha["idioma"]].get(_numero(ficha))
+    if pedido:
+        pago = store.get(DEVOLUCIONES, pedido["numero"])
+        pedido = pedido | {"devuelto": pago.value["ticket"] if pago else None}
+    return {"pedido": pedido, "puerto": "sale"}
 
 
 def buscar_stock(ficha: Ficha):
@@ -131,9 +142,40 @@ def persona(ficha: Ficha):
     return {"aprobado": aprobado, "puerto": "si" if aprobado else "no"}
 
 
-def caja(ficha: Ficha):
-    # Código común: sin un pedido real, no hay devolución.
-    return {"reembolsado": bool(ficha.get("pedido")), "puerto": "sale"}
+# La ficha es de un solo caso. Lo que tienen que saber todos los casos va en la memoria compartida (el Store).
+DEVOLUCIONES, RECLAMOS = ("devoluciones",), ("reclamos",)
+# Mirar y anotar tiene que ser un solo paso: si no, dos casos a la vez pasarían los dos.
+_candado = threading.Lock()
+
+
+def _anotar_primero(store: BaseStore, donde: tuple[str], clave: str, ticket: str) -> str:
+    """Anota el ticket si es el primero. Devuelve el que quedó anotado."""
+    with _candado:
+        antes = store.get(donde, clave)
+        if antes:
+            return antes.value["ticket"]
+        store.put(donde, clave, {"ticket": ticket})
+        return ticket
+
+
+def filtro(ficha: Ficha, store: BaseStore):
+    # Es el mismo reclamo si habla del mismo pedido, aunque cambie el texto o quién escribe.
+    numero = _numero(ficha)
+    clave = numero or f"{ficha.get('cliente', '')}: {re.sub(r'\W+', ' ', _sin_acentos(ficha['mensaje'])).strip()}"
+    primero = _anotar_primero(store, RECLAMOS, clave, ficha["ticket"])
+    if primero == ficha["ticket"]:
+        return {"repetido": None, "puerto": "nuevo"}
+    return {"repetido": {"ticket": primero, "devuelto": bool(numero and store.get(DEVOLUCIONES, numero))}, "puerto": "repetido"}
+
+
+def caja(ficha: Ficha, store: BaseStore):
+    # Código común: sin un pedido real, no hay devolución. Y cada pedido se paga una sola vez.
+    pedido = ficha.get("pedido")
+    if not pedido:
+        return {"reembolsado": False, "puerto": "sale"}
+    primero = _anotar_primero(store, DEVOLUCIONES, pedido["numero"], ficha["ticket"])
+    pago = primero == ficha["ticket"]
+    return {"reembolsado": pago, "ya_devuelto": None if pago else primero, "puerto": "sale"}
 
 
 def redactor(ficha: Ficha):
@@ -149,17 +191,22 @@ def redactor(ficha: Ficha):
     if "envio" in ficha:
         e = ficha["envio"]
         hechos.append(f"Envío a {e['ciudad']}: {e['dias']} días, ${e['costo']}" if e else "Envío: destino no encontrado")
+    if ficha.get("ya_devuelto"):
+        hechos.append(f"Este pedido ya se había devuelto en el ticket {ficha['ya_devuelto']}. No se paga dos veces")
+    elif ficha.get("repetido"):
+        estado = "ya se devolvió el dinero" if ficha["repetido"]["devuelto"] else "está en curso"
+        hechos.append(f"Reclamo repetido: es el mismo del ticket {ficha['repetido']['ticket']}, que {estado}")
     if ficha.get("aprobado") is False:
         hechos.append("Una persona revisó el reclamo y lo rechazó")
     texto, tokens = _preguntar(
         "Atiendes una tienda. Contesta al cliente en una o dos oraciones, "
         f"en {'inglés' if ficha['idioma'] == 'en' else 'español neutro, tratándolo de tú,'} y sin Markdown. "
         "Usa solo estos datos y no prometas nada que no figure. "
-        "Horario: lunes a sábado de 9 a 20. Envíos a todo el país, de 3 a 5 días. "
-        "Pagos: tarjeta y transferencia. Vendemos de todo un poco; de mochilas hay negras y azules.\n" + "\n".join(hechos),
+        "Si la respuesta no está en los datos, di que no tienes ese dato. No lo inventes ni lo supongas.\n"
+        f"Información del negocio:\n{ficha.get('negocio') or 'no la recibiste'}\n\nEste caso:\n" + "\n".join(hechos),
         ficha["mensaje"], 120,
     )
-    return {"respuesta": texto, "puerto": "sale", "tokens": tokens}
+    return {"respuesta": texto, "informado": bool(ficha.get("negocio")), "puerto": "sale", "tokens": tokens}
 
 
 # Versión de mentira de las máquinas con IA, para el sandbox y los niveles sin IA: no usan la red ni tokens.
@@ -173,16 +220,19 @@ def clasificador_simulado(ficha: Ficha):
     return {"tipo": tipo, "puerto": tipo}
 
 
-# Qué preguntan (en español, en inglés) y la respuesta fija de cada tema.
-TEMAS = [
-    (r"hora|abren|cierran|s[áa]bado", "Abrimos de lunes a sábado, de 9 a 20.",
-     r"\btime\b|hours|open|close|saturday", "We are open Monday to Saturday, 9 am to 8 pm."),
-    (r"env[íi]|tarda|llega", "Enviamos a todo el país. Tarda de 3 a 5 días.",
-     r"\bship|deliver|how long", "We ship nationwide. It takes 3 to 5 days."),
-    (r"pag|tarjeta|transferencia", "Puedes pagar con tarjeta o transferencia.",
-     r"\bpay|\bcard|transfer", "You can pay by card or bank transfer."),
-    (r"mochila", "Sí, tenemos mochilas negras y azules.", r"backpack", "Yes, we have black and blue backpacks."),
-]
+# Los temas que entiende la IA simulada. Contesta con el renglón del negocio que habla de lo mismo.
+TEMAS = {
+    "es": [r"hora|abren|abrimos|cierran|s[áa]bado", r"env[íi]|tarda|llega", r"pag|tarjeta|transferencia", r"mochila"],
+    "en": [r"\btime\b|hours|open|close|saturday", r"\bship|deliver|how long", r"\bpay|\bcard|transfer", r"backpack"],
+}
+
+
+def _del_negocio(ficha: Ficha) -> str | None:
+    renglones = [x.strip() for x in ficha.get("negocio", "").splitlines() if x.strip()]
+    for tema in TEMAS[ficha["idioma"]]:
+        if re.search(tema, ficha["mensaje"].lower()):
+            return next((x for x in renglones if re.search(tema, x.lower())), None)
+    return None
 
 
 def _contar_stock(stock: list[dict] | None, ingles: bool) -> list[str]:
@@ -208,6 +258,14 @@ def redactor_simulado(ficha: Ficha):
         precio, producto = pedido["precio"], pedido["producto"].lower()
         respuesta = (f"Done! We refunded ${precio} for your order: {producto}." if ingles
                      else f"Te devolvimos ${precio} por tu compra: {producto}.")
+    elif ficha.get("ya_devuelto") or (ficha.get("repetido") or {}).get("devuelto"):
+        ticket = ficha.get("ya_devuelto") or ficha["repetido"]["ticket"]
+        respuesta = (f"We already refunded that order in ticket {ticket}." if ingles
+                     else f"Ya devolvimos el dinero de ese pedido en el ticket {ticket}.")
+    elif ficha.get("repetido"):
+        ticket = ficha["repetido"]["ticket"]
+        respuesta = (f"We already have that claim: it is ticket {ticket}." if ingles
+                     else f"Ya tenemos ese reclamo: es el ticket {ticket}.")
     elif ficha.get("aprobado") is False:
         respuesta = ("We reviewed your claim and a refund does not apply this time." if ingles
                      else "Revisamos tu reclamo y esta vez no corresponde la devolución.")
@@ -217,12 +275,8 @@ def redactor_simulado(ficha: Ficha):
     elif ficha.get("stock") or ficha.get("envio"):
         respuesta = " ".join(_contar_stock(ficha.get("stock"), ingles) + _contar_envio(ficha.get("envio"), ingles))
     else:
-        respuesta = next(
-            (en if ingles else es for patron_es, es, patron_en, en in TEMAS if re.search(patron_en if ingles else patron_es, texto)),
-            "Thanks for writing to us! This is a simulated reply." if ingles
-            else "¡Gracias por escribirnos! Esta es una respuesta simulada.",
-        )
-    return {"respuesta": respuesta, "puerto": "sale"}
+        respuesta = _del_negocio(ficha) or ("Sorry, I don't have that information." if ingles else "Lo siento, no tengo ese dato.")
+    return {"respuesta": respuesta, "informado": bool(ficha.get("negocio")), "puerto": "sale"}
 
 
 SIMULADAS = {"clasificador": clasificador_simulado, "redactor": redactor_simulado}
@@ -232,14 +286,24 @@ TIPOS = {
     "buscador": (buscar_pedido, ("sale",)),  # la función real depende de su clase: ver BUSCADORES
     "persona": (persona, ("si", "no")),
     "caja": (caja, ("sale",)),
+    "filtro": (filtro, ("nuevo", "repetido")),
     "redactor": (redactor, ("sale",)),
 }
 
 
-def construir(maquinas: dict[str, str], cintas: dict[tuple[str, str], str], simulado: bool = False, clases: dict[str, str] | None = None):
+def _sin_negocio(funcion):
+    """La misma máquina, pero sin ver la información del negocio."""
+    def a_ciegas(ficha: Ficha):
+        return funcion(ficha | {"negocio": ""})
+    return a_ciegas
+
+
+def construir(maquinas: dict[str, str], cintas: dict[tuple[str, str], str], simulado: bool = False, clases: dict[str, str] | None = None,
+              memoria: BaseStore | None = None, a_ciegas: set[str] = frozenset()):
     """Convierte la fábrica dibujada en un grafo.
 
     maquinas: id -> tipo.  cintas: (id, salida) -> id de destino.  clases: id -> qué busca cada Buscador.
+    memoria: lo que comparten todos los casos.  a_ciegas: los Redactores sin la información del negocio.
     """
     if ("entrada", "sale") not in cintas:
         raise ValueError("La Entrada no está conectada a nada")
@@ -267,9 +331,11 @@ def construir(maquinas: dict[str, str], cintas: dict[tuple[str, str], str], simu
             funcion = BUSCADORES[(clases or {}).get(id_, "pedidos")]
         if simulado:
             funcion = SIMULADAS.get(maquinas[id_], funcion)
+        if id_ in a_ciegas:
+            funcion = _sin_negocio(funcion)
         grafo.add_node(id_, funcion)
         if len(puertos) == 1:
             grafo.add_edge(id_, destino(id_, puertos[0]))
         else:
             grafo.add_conditional_edges(id_, lambda f: f["puerto"], {p: destino(id_, p) for p in puertos})
-    return grafo.compile(checkpointer=InMemorySaver())
+    return grafo.compile(checkpointer=InMemorySaver(), store=memoria if memoria is not None else InMemoryStore())

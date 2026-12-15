@@ -32,7 +32,7 @@ button:disabled { cursor: not-allowed; opacity: .4; }
 .ficha { margin: 10px 0 0; display: grid; gap: 6px; }
 .ficha div { background: var(--hueco); border-radius: 3px; padding: 7px 10px; }
 .ficha dt { font-size: 14px; color: var(--suave); } .ficha dd { margin: 0; overflow-wrap: anywhere; }
-.ficha .falta { opacity: .5; }
+.ficha .falta { opacity: .6; } .ficha .respuesta { border-left: 5px solid var(--verde); }
 #decision { z-index: 2; left: 14px; bottom: calc(var(--abajo, 0px) / var(--z, 1) + 10px); width: min(400px, calc(100% - 28px)); }
 #decision blockquote { margin: 8px 0; font-size: 18px; } #decision .dato { color: var(--suave); }
 .fila { display: flex; gap: 10px; margin-top: 14px; } .fila button { flex: 1; }
@@ -161,3 +161,13 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 .caso i { font-style: normal; font-size: 14px; font-weight: 700; padding: 1px 8px; border-radius: 3px; background: var(--luz); } .caso .consulta { background: #c3e2f8; color: var(--tinta); } .caso .reclamo { background: #ffc2a3; color: var(--tinta); }
 #v-clases > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #v-clases button { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--hueco); }
 #v-clases [aria-pressed=true] { background: var(--naranja); color: var(--tinta); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; } #v-clases [aria-pressed=true]:disabled { opacity: 1; }
+
+/* Controles de tiempo */
+#tiempo { display: flex; gap: 2px; } #tiempo button { min-width: 42px; padding: 0 6px; display: grid; place-items: center; } #tiempo [aria-pressed=true] { background: var(--naranja); color: var(--tinta); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; }
+#tiempo i { display: block; width: 14px; height: 16px; background: currentColor; } #tiempo .play { clip-path: polygon(0 0, 100% 50%, 0 100%); } #tiempo .pausa { clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%); }
+#en-pausa { zoom: var(--z, 1); position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 16px; border-radius: 3px; background: var(--naranja); color: var(--tinta); font-weight: 800; pointer-events: none; }
+@media (max-width: 480px) { #tiempo button { min-width: 38px; } }
+
+/* Lo que el Redactor sabe del negocio */
+#v-negocio textarea { width: 100%; min-height: 118px; resize: vertical; font: inherit; color: inherit; background: var(--hueco); border: 2px solid #55504a; border-radius: 3px; padding: 8px 10px; } #v-negocio textarea:disabled { opacity: .55; }
+#v-negocio .suave { margin-top: 6px; }

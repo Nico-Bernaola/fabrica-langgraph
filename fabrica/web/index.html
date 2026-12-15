@@ -20,6 +20,7 @@
   <canvas id="fondo" aria-hidden="true"></canvas>
   <canvas id="lienzo" aria-label="Fábrica. Construye con las máquinas de la barra."></canvas>
   <div id="camara"><button type="button" id="acercar" aria-label="Acercar">+</button><button type="button" id="alejar" aria-label="Alejar">−</button><button type="button" id="centrar" aria-label="Centrar la fábrica (tecla C)"><i aria-hidden="true"></i></button></div>
+  <p id="en-pausa" role="status" hidden>En pausa</p>
   <aside id="tarjeta" class="panel" hidden></aside>
   <section id="decision" class="panel" role="dialog" aria-label="Decisión pendiente" hidden></section>
   <section id="resultado" class="panel" role="dialog" aria-label="Resultado" hidden></section>
@@ -35,7 +36,7 @@
   </form>
   <div class="mandos">
     <button id="ver-codigo" type="button" aria-pressed="false">Código</button>
-    <button id="velocidad" type="button" aria-label="Velocidad">×1</button>
+    <div id="tiempo" role="group" aria-label="Tiempo"><button type="button" data-v="0" aria-label="Pausa"><i class="pausa" aria-hidden="true"></i></button><button type="button" data-v="1" aria-label="Velocidad normal"><i class="play" aria-hidden="true"></i></button><button type="button" data-v="2">×2</button><button type="button" data-v="3">×3</button><button type="button" data-v="4">×4</button></div>
     <button id="arrancar" type="button">Iniciar</button>
   </div>
 </footer>
@@ -58,13 +59,14 @@
 <dialog id="ventana" class="marco" aria-labelledby="v-nombre"><div>
   <div class="cabeza"><h2 id="v-nombre"></h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
   <div class="hueco"><p id="v-estado" class="estado" role="status"></p><canvas id="v-dibujo" width="880" height="300" aria-hidden="true"></canvas></div>
+  <div id="v-dentro" class="nota" hidden></div>
   <p id="v-que"></p>
   <div id="v-clases" class="nota" hidden><h4>Qué busca</h4><div role="group" aria-label="Qué busca"></div></div>
+  <div id="v-negocio" class="nota" hidden></div>
   <div id="v-mensajes" class="nota" hidden></div>
   <div id="v-receta"></div>
   <dl id="v-cintas" class="tabla"></dl>
   <div class="nota ojo"><h4>Importante</h4><p id="v-ojo"></p></div>
-  <div id="v-dentro" class="nota" hidden></div>
   <div class="fila"><button type="button" id="v-mas">Ver en la enciclopedia</button><button type="button" id="v-quitar" class="no">Quitar máquina</button></div>
 </div></dialog>
 
@@ -79,7 +81,7 @@
   <section>
     <label class="linea">Idioma <select id="idioma"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></label>
     <label class="linea">Volumen <input type="range" id="volumen" min="0" max="100" step="5"></label>
-    <label class="linea">Velocidad inicial <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
+    <label class="linea">Velocidad inicial <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></label>
     <label class="linea">Tamaño de la interfaz <select id="tamano"><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="1">100 %</option><option value="1.18">120 %</option></select></label>
     <label class="linea">Reducir movimiento <input type="checkbox" id="calma"></label>
     <label class="linea">Pantalla completa <input type="checkbox" id="completa"></label>
@@ -93,6 +95,7 @@
         <div><dt>Clic</dt><dd>Colocar una máquina, o abrir una existente</dd></div>
         <div><dt>Mantener clic derecho</dt><dd>Quitar una máquina o una cinta</dd></div>
         <div><dt>Arrastrar</dt><dd>Mover una máquina, o tender una cinta desde su flecha</dd></div>
+        <div><dt><kbd>Espacio</kbd></dt><dd>Pausar o continuar</dd></div>
         <div><dt>Rueda</dt><dd>Acercar o alejar</dd></div>
         <div><dt>Arrastrar el terreno, o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Mover la cámara</dd></div>
         <div><dt><kbd>C</kbd></dt><dd>Centrar la fábrica</dd></div>
