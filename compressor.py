@@ -23,8 +23,8 @@ from pathlib import Path
 
 import httpx2
 
-from claves import VARIABLE, opcion
-from proveedores import es_local
+from keys import VARIABLE, opcion
+from providers import es_local
 
 ESPERA = 60
 

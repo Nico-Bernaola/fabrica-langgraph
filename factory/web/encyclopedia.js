@@ -1,6 +1,6 @@
 // Qué es cada cosa de la fábrica: cartel al pasar el mouse, ventana de máquina y enciclopedia.
-import { dato, pieza } from "/web/arte.js";
-import { nombresEnCodigo, tr } from "/web/idioma.js";
+import { dato, pieza } from "/web/art.js";
+import { nombresEnCodigo, tr } from "/web/language.js";
 
 const $ = (id) => document.getElementById(id);
 // Traduce solo el textContent. Lo que va como hijo suelto se traduce antes de pasarlo.

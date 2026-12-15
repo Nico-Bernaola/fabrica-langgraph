@@ -1,5 +1,5 @@
-@font-face { font-family: Overpass; src: url(fuentes/overpass-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
-@font-face { font-family: "Overpass Mono"; src: url(fuentes/overpass-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 300 700; }
+@font-face { font-family: Overpass; src: url(fonts/overpass-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Overpass Mono"; src: url(fonts/overpass-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 300 700; }
 :root { color-scheme: dark; --chapa: #35322f; --hueco: #24211f; --luz: #57524c; --sombra: #171513; --texto: #f3e9d8; --suave: #beb19d; --naranja: #ffa024; --verde: #7ccf5b; --rojo: #ff7a62; }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--luz) transparent; }
 [hidden] { display: none !important; }
@@ -184,7 +184,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 @keyframes irse { to { transform: scaleX(0); } }
 @media (max-width: 900px) { .medidor[hidden] + .medidor { margin-left: auto; } }
 
-/* Ventanas que se arrastran: ver ventanas.js. El código se puede seguir copiando. */
+/* Ventanas que se arrastran: ver windows.js. El código se puede seguir copiando. */
 .panel, dialog { user-select: none; -webkit-user-select: none; } .panel pre, dialog pre, dialog input, dialog textarea { user-select: text; -webkit-user-select: text; }
 .panel h2, dialog h2, dialog .cabeza, #enciclopedia .titulo { cursor: grab; touch-action: none; } .arrastrando, .arrastrando * { cursor: grabbing !important; }
 

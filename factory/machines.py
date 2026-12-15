@@ -18,7 +18,7 @@ from limits import RateLimitItemPerDay
 from limits.storage import MemoryStorage
 from limits.strategies import FixedWindowRateLimiter
 
-from modelo import crear_modelo
+from model import crear_modelo
 
 # El "sistema de la tienda", de mentira, en los dos idiomas del juego.
 PEDIDOS = {

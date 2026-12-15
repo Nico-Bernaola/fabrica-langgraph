@@ -1,4 +1,4 @@
-# Secretos: nunca se suben. Solo el ejemplo vacío.
+# Secrets: never uploaded. Only the empty example.
 .env
 .env.*
 !.env.example
@@ -10,9 +10,9 @@
 __pycache__/
 *.pyc
 
-# Configuración personal
+# Personal settings
 .claude/settings.local.json
 .DS_Store
 
-# Bitácora personal: queda solo en esta computadora
+# Personal log: stays on this computer
 /bitacora/

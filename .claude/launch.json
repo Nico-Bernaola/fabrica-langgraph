@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "fabrica", "runtimeExecutable": "uv", "runtimeArgs": ["run", "python", "-m", "fabrica"], "port": 8123 }
+    { "name": "factory", "runtimeExecutable": "uv", "runtimeArgs": ["run", "python", "-m", "factory"], "port": 8123 }
   ]
 }

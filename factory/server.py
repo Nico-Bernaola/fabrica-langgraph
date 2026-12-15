@@ -1,4 +1,4 @@
-"""Servidor local de la fábrica.  Correr con:  uv run python -m fabrica"""
+"""Servidor local de la fábrica.  Correr con:  uv run python -m factory"""
 
 import json
 import logging
@@ -22,13 +22,13 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-import claves
-import compresor
-import entrada_openrouter
-from claves import Conexion, FaltaClave
-from fabrica.maquinas import CUPO, TIPOS, construir, olvidar
-from modelo import probar
-from proveedores import PROVEEDORES, duenio_de, es_local, url_valida
+import keys
+import compressor
+import openrouter_login
+from keys import Conexion, FaltaClave
+from factory.machines import CUPO, TIPOS, construir, olvidar
+from model import probar
+from providers import PROVEEDORES, duenio_de, es_local, url_valida
 
 WEB = Path(__file__).parent / "web"
 PUERTO = 8123
@@ -53,11 +53,11 @@ def memoria_de(dia: str) -> InMemoryStore:
 @asynccontextmanager
 async def ciclo_de_vida(_):
     try:
-        threading.Thread(target=compresor.conexion, args=(claves.leer().url,), daemon=True).start()
+        threading.Thread(target=compressor.conexion, args=(keys.leer().url,), daemon=True).start()
     except FaltaClave:
         pass
     yield
-    compresor.cerrar()
+    compressor.cerrar()
 
 
 app = FastAPI(title="Fábrica", lifespan=ciclo_de_vida, docs_url=None, redoc_url=None, openapi_url=None)
@@ -233,7 +233,7 @@ def comprobar(c: Conexion) -> dict:
 
 @app.get("/api/clave")
 def ver_estado_clave():
-    return claves.estado() | {"recomendados": {id_: p.modelo for id_, p in PROVEEDORES.items()}}
+    return keys.estado() | {"recomendados": {id_: p.modelo for id_, p in PROVEEDORES.items()}}
 
 
 @app.post("/api/clave")
@@ -245,12 +245,12 @@ def guardar_clave(nueva: ClaveNueva):
     modelo = nueva.modelo.strip() or proveedor.modelo
     if not modelo:
         raise HTTPException(422, "Falta el nombre del modelo")
-    if not claves.llavero():
+    if not keys.llavero():
         raise HTTPException(409, "Esta computadora no tiene un llavero cifrado. No se guardó la clave")
     if not clave:
         # Cambiar solo el modelo: la clave guardada se reutiliza, pero nunca para otra dirección.
         try:
-            actual = claves.leer()
+            actual = keys.leer()
         except FaltaClave:
             actual = None
         if actual and (actual.proveedor, actual.url) == (nueva.proveedor, url):
@@ -265,15 +265,15 @@ def guardar_clave(nueva: ClaveNueva):
         raise HTTPException(422, "La clave pertenece a otro proveedor. Revisa cuál elegiste. No se envió a ningún lugar")
     conexion = Conexion(nueva.proveedor, url, modelo, clave)
     conexion = replace(conexion, extras=comprobar(conexion))
-    return _con_llavero(lambda: (claves.guardar(conexion), claves.limpiar_archivo()))
+    return _con_llavero(lambda: (keys.guardar(conexion), keys.limpiar_archivo()))
 
 
 @app.post("/api/clave/entrar")
 def entrar(pedido: Request):
     """Empieza el inicio de sesión en OpenRouter. La respuesta vuelve a /conectar."""
-    if not claves.llavero():
+    if not keys.llavero():
         raise HTTPException(409, "Esta computadora no tiene un llavero cifrado. No se guardó la clave")
-    return {"url": entrada_openrouter.empezar(f"http://{pedido.headers['host']}/conectar")}
+    return {"url": openrouter_login.empezar(f"http://{pedido.headers['host']}/conectar")}
 
 
 @app.get("/conectar")
@@ -286,7 +286,7 @@ def _conectar(codigo: str, estado: str) -> str:
     if not codigo:
         return "cancelada"
     try:
-        clave = entrada_openrouter.terminar(codigo, estado)
+        clave = openrouter_login.terminar(codigo, estado)
         if not clave:
             return "vencida"
         proveedor = PROVEEDORES["openrouter"]
@@ -297,7 +297,7 @@ def _conectar(codigo: str, estado: str) -> str:
             if error.status_code != 402:
                 return "fallo"
             resultado = "sinsaldo"  # la cuenta es válida: se guarda y anda cuando cargue saldo
-        _con_llavero(lambda: (claves.guardar(conexion), claves.limpiar_archivo()))
+        _con_llavero(lambda: (keys.guardar(conexion), keys.limpiar_archivo()))
         return resultado
     except Exception as error:
         registro.error("Falló el inicio de sesión: %s", type(error).__name__)  # sin detalle: puede traer la clave
@@ -306,12 +306,12 @@ def _conectar(codigo: str, estado: str) -> str:
 
 @app.post("/api/clave/mover")
 def mover_clave():
-    return _con_llavero(claves.mover_al_llavero)
+    return _con_llavero(keys.mover_al_llavero)
 
 
 @app.delete("/api/clave")
 def borrar_clave():
-    return _con_llavero(claves.borrar)
+    return _con_llavero(keys.borrar)
 
 
 def _con_llavero(accion):

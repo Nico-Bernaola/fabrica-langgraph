@@ -1,268 +1,271 @@
-# Guía para retomar el proyecto
+# Guide for picking up this project
 
-Para cualquier persona o modelo que siga este trabajo. El [README](README.md) explica cómo se usa; esto explica cómo está hecho.
+For any person or model continuing this work. The [README](README.md) explains how to use it; this explains how it is built.
 
-## Qué es y para quién
+## What it is and who it's for
 
-Un juego local, tipo Factorio, para aprender LangGraph. Quien lo encargó se siente cómodo con Python, prefiere que otro escriba el código y quiere, más adelante, ofrecer agentes hechos con LangGraph como servicio.
+A local, Factorio-like game for learning LangGraph. The owner is comfortable with Python, prefers someone else to write the code, and later wants to offer agents built with LangGraph as a service.
 
-Decisiones ya tomadas:
+Decisions already made:
 
-- **Se aprende jugando, no leyendo.** Antes hubo un curso por lecciones y se descartó por ser una «caja negra». No volver a ese formato.
-- **La referencia de interfaz es Factorio:** barra rápida chica, ventana con la E, máquina en la mano, carteles al pasar el mouse.
-- **Textos del juego en español neutro (de «tú») e inglés, con el tono de un videojuego:** cortos, claros y sin jerga, ni formales ni coloquiales. Nada de voseo ni «plata» por dinero. El código está en español.
-- **Cualquier proveedor de IA.** Ningún texto ni módulo depende de uno en particular: la lista está en `proveedores.py`.
-- **Las llamadas a la IA pasan por Headroom** cuando está instalado.
-- **Dependencias solo de fuentes oficiales** (PyPI, fijado en `pyproject.toml`). El navegador no carga nada de afuera.
+- **You learn by playing, not by reading.** There used to be a lesson-based course, dropped for being a “black box”. Don't go back to that format.
+- **Factorio is the interface reference:** small quick bar, window on E, machine in hand, cards on hover.
+- **In-game texts are in neutral Spanish (“tú”) and English, with a videogame tone:** short, clear and free of jargon, neither formal nor colloquial. No voseo, and no “plata” for money.
+- **The repository is in English:** file and folder names, documentation and commit messages. The owner asked for this. The code inside the files (identifiers and comments) is still in Spanish.
+- **Any AI provider.** No text or module depends on a particular one: the list is in `providers.py`.
+- **AI calls go through Headroom** when it is installed.
+- **Dependencies only from official sources** (PyPI, pinned in `pyproject.toml`). The browser loads nothing external.
 
-## Comandos
+## Commands
 
 ```bash
-uv run python -m fabrica        # el juego, en http://localhost:8123
-node --check fabrica/web/juego.js
+uv run python -m factory        # the game, at http://localhost:8123
+node --check factory/web/game.js
 ```
 
-No hay paso de compilación para el frontend. Los cambios en `fabrica/web/` se ven al recargar; los de Python necesitan reiniciar el servidor.
+The frontend has no build step. Changes in `factory/web/` show on reload; Python changes need a server restart.
 
-## Mapa
+## Map
 
-| Archivo | Qué tiene |
+| File | What it holds |
 |---|---|
-| `fabrica/maquinas.py` | Las máquinas (nodos), el estado `Ficha`, sus versiones simuladas y `construir()`, que convierte el dibujo en un `StateGraph` |
-| `fabrica/servidor.py` | FastAPI: ejecuta la fábrica, maneja la clave y aplica las protecciones |
-| `proveedores.py` | Los proveedores de IA: dirección, modelo recomendado y cómo pedirles que no razonen |
-| `entrada_openrouter.py` | Conectar la IA iniciando sesión en OpenRouter (OAuth con PKCE) |
-| `claves.py` | Dónde vive la conexión (proveedor, dirección, modelo y clave): llavero cifrado primero, `.env` después |
-| `compresor.py` | Arranca Headroom y da la conexión. Si falla, sigue directo |
-| `modelo.py` | `crear_modelo()`: el cliente para cualquier proveedor. `probar()`: comprueba una conexión antes de guardarla |
-| `fabrica/web/juego.js` | Niveles, simulación, dibujo, controles, menú y ajustes |
-| `fabrica/web/enciclopedia.js` | Textos de cada máquina, carteles y ventana de la E |
-| `fabrica/web/idioma.js` | Las traducciones al inglés y `tr()` |
-| `fabrica/web/arte.js` | Todo el dibujo en canvas. No hay imágenes |
-| `fabrica/web/ventanas.js` | Arrastrar las ventanas y los paneles |
-| `fabrica/web/sonido.js` | Efectos sintetizados. No hay archivos de audio |
+| `factory/machines.py` | The machines (nodes), the `Ficha` state (the ticket), their simulated versions, and `construir()`, which turns the drawing into a `StateGraph` |
+| `factory/server.py` | FastAPI: runs the factory, handles the key and applies the protections |
+| `providers.py` | The AI providers: address, recommended model, and how to ask them not to reason |
+| `openrouter_login.py` | Connecting the AI by signing in to OpenRouter (OAuth with PKCE) |
+| `keys.py` | Where the connection lives (provider, address, model and key): encrypted keyring first, `.env` second |
+| `compressor.py` | Starts Headroom and provides the connection. If it fails, the game goes direct |
+| `model.py` | `crear_modelo()`: the client for any provider. `probar()`: checks a connection before saving it |
+| `factory/web/game.js` | Levels, simulation, drawing, controls, menu and settings |
+| `factory/web/encyclopedia.js` | Each machine's texts, the cards, and the E window |
+| `factory/web/language.js` | The English translations and `tr()` |
+| `factory/web/art.js` | All the canvas drawing. There are no images |
+| `factory/web/windows.js` | Dragging windows and panels |
+| `factory/web/sound.js` | Synthesized effects. There are no audio files |
 
-## Cómo funciona
+Machine ids in the code, and their English names in the game: `entrada` Entrance, `salida` Truck, `redactor` Writer, `clasificador` Sorter, `buscador` Finder, `caja` Cashier, `persona` Person, `filtro` Filter, `papelera` Trash bin, `limite` Limiter, `informacion` Info board.
 
-1. El jugador presiona Iniciar. El navegador manda **un pedido por mensaje** a `POST /api/enviar`, con las máquinas, las cintas, el texto, `simulado` e `idioma`.
-2. El servidor valida y llama a `construir()`. Solo entran al grafo las máquinas alcanzables desde la Entrada. Una salida sin cinta termina en `END`.
-3. La respuesta es una línea de JSON por máquina que termina:
+## How it works
+
+1. The player presses Start. The browser sends **one request per message** to `POST /api/enviar`, with the machines, the belts, the text, `simulado` (simulated) and `idioma` (language).
+2. The server validates and calls `construir()`. Only machines reachable from the Entrance enter the graph. An output with no belt ends in `END`.
+3. The response is one line of JSON per machine that finishes:
    - `{"tipo": "sale", "maquina": id, "cambios": {...}}`
-   - `{"tipo": "pausa", "hilo": id}`: la Persona frenó el caso con `interrupt()`.
-   - `{"tipo": "error", "mensaje": "..."}` o `{"tipo": "fin"}`
-4. El navegador guarda esos resultados y los aplica cuando el mensaje dibujado llega a cada máquina. **La animación y la ejecución real van por separado.**
-5. Para destrabar una pausa, `POST /api/decidir` con `hilo` y `aprobado` continúa el grafo con `Command(resume=...)`.
+   - `{"tipo": "pausa", "hilo": id}`: the Person stopped the case with `interrupt()`.
+   - `{"tipo": "error", "mensaje": "..."}` or `{"tipo": "fin"}`
+4. The browser stores those results and applies them when the drawn message reaches each machine. **The animation and the real run are separate.**
+5. To release a pause, `POST /api/decidir` with `hilo` and `aprobado` continues the graph with `Command(resume=...)`.
 
-Cada máquina devuelve `puerto`: la salida por la que sigue el mensaje. Con una salida es una arista común; con dos, una condicional.
+Each machine returns `puerto`: the output the message leaves through. With one output it is a plain edge; with more, a conditional one.
 
-El navegador decide si un caso salió bien, en `problema()` de `juego.js`. El servidor no conoce los niveles.
+The browser decides whether a case went well, in `problema()` in `game.js`. The server knows nothing about levels.
 
-En `localStorage` hay tres entradas: `fabrica` (niveles), `fabrica-sandbox` y `fabrica-ajustes` (incluye el orden de la barra y el idioma). Nunca la clave.
+`localStorage` has three entries: `fabrica` (levels), `fabrica-sandbox` and `fabrica-ajustes` (which includes the bar order and the language). Never the key. **Don't rename these entries, or the keyring entry `fabrica-langgraph` in `keys.py`:** players would lose their factories and their connection.
 
-### Proveedores
+### Providers
 
-Todos se usan con el formato de OpenAI (`/chat/completions`), que Anthropic y Google también aceptan. Para sumar uno alcanza con agregarlo a `PROVEEDORES`, al `Literal` de `ClaveNueva`, al `<select>` de `index.html` y a `PROVEEDOR` en `juego.js`.
+All of them are used with the OpenAI format (`/chat/completions`), which Anthropic and Google also accept. To add one, add it to `PROVEEDORES`, to the `Literal` in `ClaveNueva`, to the `<select>` in `index.html` and to `PROVEEDOR` in `game.js`.
 
-Los modelos que razonan gastan el tope de tokens pensando y contestan vacío. Por eso, al guardar, `probar()` busca qué parámetro acepta cada modelo para no razonar y lo deja en `extras`. Si ninguno sirve, `modelo.py` sube el tope.
+Reasoning models spend the token cap thinking and reply with nothing. So, when saving, `probar()` finds out which parameter each model accepts to skip reasoning and stores it in `extras`. If none works, `model.py` raises the cap.
 
-Los modelos recomendados envejecen: revisarlos en la página de cada proveedor.
+Recommended models age: check them on each provider's page.
 
-### IA real: aviso y condiciones
+### Real AI: notice and terms
 
-Todo camino a la IA real pasa por `pedirIA()` en `juego.js`: muestra las condiciones una vez (`CONDICIONES` es su versión: subirla si cambian), y si falta la conexión abre Ajustes y sigue solo al cerrarlo. Al abrir el juego, el sandbox empieza con IA simulada (`iaSandbox`), y al pasar a la real manda un mensaje por vez, para no gastar sin querer.
+Every path to real AI goes through `pedirIA()` in `game.js`: it shows the terms once (`CONDICIONES` is their version: raise it if they change), and if no connection exists it opens Settings and continues on its own when that closes. When the game opens, the sandbox starts with simulated AI (`iaSandbox`), and on switching to real AI it sends one message at a time, to avoid accidental spending.
 
-Con las condiciones ya aceptadas, cada entrada a una pantalla con IA real muestra un aviso chico (`avisarIA()`, `#aviso-ia`), también al volver del menú. Se apaga con su casilla y se recupera en Ajustes (`opciones.avisarIA`). El aviso se va solo a los 8 segundos y espera si el mouse está encima. Su botón abre las condiciones en modo lectura, con «Desactivar IA real»: pasa a la simulada y deja la conexión guardada.
+Once the terms are accepted, every entry to a screen with real AI shows a small notice (`avisarIA()`, `#aviso-ia`), also when coming back from the menu. Its checkbox turns it off and Settings brings it back (`opciones.avisarIA`). The notice leaves on its own after 8 seconds and waits while the mouse is over it. Its button opens the terms in read-only mode, with “Turn off real AI”: it switches to simulated and keeps the connection saved.
 
-**Quien hizo el juego no recibe claves de nadie, nunca: fue un pedido de quien lo encargó.** Cada persona corre el juego en su computadora, y la clave queda en el llavero de su sistema. No agregar ningún servidor propio por el que pasen claves. Las condiciones son un aviso en lenguaje simple, no las revisó un abogado.
+**Whoever made the game never receives anyone's keys: the owner asked for this.** Each person runs the game on their own computer, and the key stays in their system's keyring. Don't add any server of our own that keys pass through. The terms are a plain-language notice; no lawyer has reviewed them.
 
-### Iniciar sesión en OpenRouter
+### Signing in to OpenRouter
 
-`POST /api/clave/entrar` da la dirección a la que va el navegador, y OpenRouter lo devuelve a `GET /conectar` con un código de un solo uso. El servidor lo cambia por la clave, la guarda en el llavero y vuelve al menú con `/?conexion=` y una palabra, nunca con datos. El `state` y el verificador viven solo en memoria, sirven una vez y vencen a los 10 minutos: no quitarlos, evitan que otra página conecte el juego a una cuenta ajena.
+`POST /api/clave/entrar` gives the address the browser goes to, and OpenRouter sends it back to `GET /conectar` with a single-use code. The server exchanges it for the key, stores it in the keyring and returns to the menu with `/?conexion=` and one word, never with data. The `state` and the verifier live only in memory, work once and expire after 10 minutes: don't remove them, they stop another page from connecting the game to someone else's account.
 
-Si algún día se publica el juego, este es el camino: cada visitante paga lo suyo. Para cumplir la regla de no recibir claves, el navegador tendría que hacer el intercambio y hablar directo con OpenRouter, sin que la clave pase por un servidor propio.
+If the game is ever published, this is the way: each visitor pays for their own use. To keep the rule of never receiving keys, the browser would have to do the exchange and talk to OpenRouter directly, without the key passing through a server of ours.
 
-### Idiomas
+### Languages
 
-El español es la clave: `tr("Nivel {}", 2)` busca ese texto en `EN`. **Al cambiar un texto en español hay que cambiar también su entrada en `idioma.js`,** o en inglés aparece en español. `h()` traduce solo su `textContent`.
+Spanish is the key: `tr("Nivel {}", 2)` looks that text up in `EN`. **When you change a Spanish text, change its entry in `language.js` too,** or it shows in Spanish when playing in English. `h()` translates only its `textContent`.
 
-Los avisos del servidor viajan en español y los traduce el navegador, así que no llevan datos adentro. Lo que depende del idioma de verdad (pedidos, respuestas simuladas, instrucciones del Redactor) está en `maquinas.py`.
+Server notices travel in Spanish and the browser translates them, so they carry no data inside. Whatever truly depends on the language (orders, simulated replies, the Writer's instructions) is in `machines.py`.
 
-## Seguridad: no romper
+## Security: don't break
 
-La clave del usuario es lo único valioso que maneja esta app.
+The user's key is the only valuable thing this app handles.
 
-- **La clave nunca vuelve al navegador.** `claves.estado()` dice dónde está, no cuál es.
-- **La dirección se guarda junto con la clave,** en la misma entrada del llavero, y la clave guardada no se reutiliza para otra dirección. Así nadie puede desviarla a un servidor ajeno.
-- **Solo `https`,** salvo una IA en esta misma computadora.
-- **Nunca va a variables de entorno, registros ni mensajes de error.** Por eso se usa `SecretStr`, el manejador de validación no repite lo enviado y los errores de autenticación se registran sin detalle.
-- **Solo llaveros que cifran** (lista `SEGUROS`). Si no hay uno, no se guarda: no agregar una alternativa en texto plano.
-- **El servidor escucha solo en `127.0.0.1`,** acepta solo los nombres `localhost` y `127.0.0.1`, y rechaza todo pedido que no sea GET o HEAD si su `Origin` no es el propio.
-- **La política de contenido (CSP) es estricta:** nada de scripts o estilos en línea, ni recursos externos. Para estilos dinámicos se usa `elemento.style` desde JS.
-- **Headroom se conecta por un socket en una carpeta privada,** no por un puerto: otro programa podría ocupar el puerto y quedarse con la clave.
-- **Textos con `textContent`,** nunca `innerHTML`: los mensajes los escribe el usuario o la IA.
-- **`.env` no se sube.** Antes de cada subida, revisar lo que entra.
+- **The key never goes back to the browser.** `keys.estado()` says where it is, not what it is.
+- **The address is stored together with the key,** in the same keyring entry, and the stored key is not reused for another address. That way nobody can divert it to someone else's server.
+- **Only `https`,** except for an AI on this same computer.
+- **It never goes to environment variables, logs or error messages.** That's why `SecretStr` is used, the validation handler doesn't repeat what was sent, and authentication errors are logged without detail.
+- **Only keyrings that encrypt** (the `SEGUROS` list). If there is none, nothing is stored: don't add a plain-text alternative.
+- **The server listens only on `127.0.0.1`,** accepts only the names `localhost` and `127.0.0.1`, and rejects any request other than GET or HEAD whose `Origin` isn't its own.
+- **The content security policy (CSP) is strict:** no inline scripts or styles, and no external resources. For dynamic styles, use `element.style` from JS.
+- **Headroom is reached through a socket in a private folder,** not through a port: another program could take the port and keep the key.
+- **Texts go in with `textContent`,** never `innerHTML`: messages are written by the user or the AI.
+- **`.env` is never uploaded.** Before each push, check what goes in.
 
-Límite conocido: un programa malicioso con el mismo usuario puede pedirle la clave al llavero desbloqueado.
+Known limit: a malicious program running as the same user can ask the unlocked keyring for the key.
 
-### Tiempo y pausa
+### Time and pause
 
-`pausa` y `velocidad` viven en `juego.js` y solo frenan la animación: lo que el servidor ya empezó, termina igual. Con `pausa` no corre `avanzar()`, pero la cámara, las ventanas y la decisión de la Persona siguen andando. Ningún panel se cierra solo ni por tocar el terreno: fue un pedido de quien lo encargó. La única excepción, también a pedido, es `#aviso-ia`.
+`pausa` and `velocidad` live in `game.js` and only slow the animation: whatever the server already started finishes anyway. While `pausa` is on, `avanzar()` doesn't run, but the camera, the windows and the Person's decision keep working. No panel closes on its own or by touching the ground: the owner asked for this. The only exception, also requested, is `#aviso-ia`.
 
-### Cintas
+### Belts
 
-Las tiende quien juega: fue un pedido de quien lo encargó, porque el trazado automático daba vueltas feas. Cada cinta guarda su recorrido en `casillas`. Las partidas viejas no lo tienen y se trazan solas al cargar.
+The player lays them: the owner asked for this because automatic routing made ugly detours. Each belt stores its route in `casillas` (cells). Old saves don't have it and are routed on load.
 
-- `tender()` sigue la mano, pero la alisa: `camino()` abarata las casillas por donde pasó y encarece los giros. Soltar fija lo tendido, así que una forma rara se arma de a tramos. Volver sobre la cinta la acorta.
-- Sin `hasta`, está a medio tender: se ve y se puede continuar desde la punta, pero no viaja al servidor. Para saber si una salida está conectada se usa `llega()`, no `cintaDe()`. Un mensaje que entra ahí se pierde al final; con «basura» ni entra, porque para el Clasificador esa salida no existe.
-- A mano, dos cintas no se cruzan: chocan. `rutear()` rehace solo las que una máquina cortó o tapó, y ahí sí permite cruces: mover una máquina nunca desconecta la fábrica.
-- Se entra por las tres casillas de cada lado (`bocas()`), y también por la derecha en las máquinas sin salidas. Con una sola entrada por lado volvían las curvas.
+- `tender()` follows the hand but smooths it: `camino()` makes the cells the hand passed through cheaper and turns more expensive. Letting go fixes what is laid, so an odd shape is built in stretches. Going back over the belt shortens it.
+- Without `hasta` (destination), a belt is half laid: it is visible and can be continued from its tip, but it isn't sent to the server. To know whether an output is connected use `llega()`, not `cintaDe()`. A message that enters one is lost at the end; with `basura` (junk) it doesn't even enter, because for the Sorter that output doesn't exist.
+- By hand, two belts never cross: they collide. `rutear()` only rebuilds the ones a machine cut or covered, and there it does allow crossings: moving a machine never disconnects the factory.
+- Belts enter through the three cells on each side (`bocas()`), and also from the right on machines with no outputs. With a single entry per side the ugly curves came back.
 
-### Qué se muestra primero
+### What is shown first
 
-En todo panel con un mensaje van arriba, y sin scroll, quién escribe, qué dijo y la respuesta. Después, solo los datos que ya tiene: nada de filas «sin datos». Lo arma `ficha()`. En la ventana de una máquina, lo que tiene adentro va antes que su explicación.
+In every panel with a message, who writes, what they said and the reply go at the top, without scrolling. After that, only the data it already has: no “no data” rows. `ficha()` builds it. In a machine's window, what it holds goes before its explanation.
 
-### Información del negocio
+### Business information
 
-Es un solo texto para toda la fábrica (`opciones.negocio`; vacío quiere decir el de ejemplo, `NEGOCIO`). Lo agrega la máquina `informacion`, sin IA: escribe `Ficha.negocio` y el Redactor lo lee después. Sin pasar por ella, el Redactor no conoce el negocio. Fue un pedido de quien lo encargó: que se vea en el dibujo de dónde sale ese dato. Reemplazó a un interruptor dentro del Redactor.
+It is a single text for the whole factory (`opciones.negocio`; empty means the example one, `NEGOCIO`). The `informacion` machine adds it, with no AI: it writes `Ficha.negocio` and the Writer reads it later. Without passing through it, the Writer doesn't know the business. The owner asked for this, so the drawing shows where that data comes from. It replaced a switch inside the Writer.
 
-Los niveles con objetivo no tienen esa máquina: ahí el navegador manda `negocio_incluido` y el mensaje entra con el texto puesto. Por eso una fábrica hecha en los niveles, o guardada antes de este cambio, dejaría de contestar en el modo libre. `ponerInformacion()` le agrega la máquina una sola vez (`conInformacion` en la partida guardada); si después se quita, no vuelve.
+Levels with a goal don't have that machine: there the browser sends `negocio_incluido` and the message enters with the text already set. So a factory built in the levels, or saved before this change, would stop answering in free mode. `ponerInformacion()` adds the machine just once (`conInformacion` in the saved game); if it is removed later, it doesn't come back.
 
-El Redactor anota `informado` en la ficha: dice qué recibió, no si la respuesta es cierta.
+The Writer records `informado` on the ticket: it says what it received, not whether the reply is true.
 
-Al cliente nunca se le dice «no tengo ese dato»: fue un pedido de quien lo encargó. Si falta algo, el Redactor le avisa que lo consulta con el equipo y anota `pendiente` (la IA lo indica empezando con la palabra PENDIENTE; `_sin_marca()` la quita aunque la ponga en el medio). Se descartó frenar el caso para preguntarle al jugador: era demasiado para lo que resuelve.
+Customers are never told “I don't have that information”: the owner asked for this. If something is missing, the Writer says it will check with the team and records `pendiente` (the AI signals it by starting with the word PENDIENTE; `_sin_marca()` removes it even if it lands in the middle). Stopping the case to ask the player was ruled out: too much for what it solves.
 
-La IA simulada contesta con el renglón que habla del mismo tema (`TEMAS`). No agregarle un buscador de verdad.
+The simulated AI answers with the line about the same topic (`TEMAS`). Don't add a real search engine to it.
 
-### Mensajes basura
+### Junk messages
 
-Los separa el Clasificador, porque ya lee cada mensaje: otra máquina con IA sería una llamada más por cliente. La salida `basura` es opcional. Si no tiene cinta, `construir()` ni la menciona en las instrucciones y todo funciona como antes (`_con_basura()`). En los niveles con objetivo no aparece: la muestra el `get puertos()` de `juego.js` cuando la Papelera está disponible.
+The Sorter separates them, because it already reads every message: another AI machine would be one more call per customer. The `basura` output is optional. If it has no belt, `construir()` doesn't even mention it in the instructions and everything works as before (`_con_basura()`). It doesn't appear in levels with a goal: `get puertos()` in `game.js` shows it when the Trash bin is available.
 
-`papelera()` no tiene salidas ni usa IA: el caso termina ahí. La lista vive en el navegador (`papelera` en `juego.js`, se guarda con la partida, máximo `EN_PAPELERA`) y es una sola para todas las Papeleras. Nada se destruye solo: fue un pedido de quien lo encargó.
+`papelera()` has no outputs and uses no AI: the case ends there. The list lives in the browser (`papelera` in `game.js`, saved with the game, at most `EN_PAPELERA`) and is shared by all Trash bins. Nothing is destroyed on its own: the owner asked for this.
 
-Está separada por motivo, y el motivo es la salida por la que llegó (`por`; en las partidas viejas se deduce en `motivo()`). Una copia muestra además qué pasó con su original (`original`, lo anota `anotarRespuesta()`): sin ese dato no se puede saber si destruirla deja a alguien sin respuesta. Una salida nueva que suela ir a la Papelera se suma a `MOTIVOS`; si no, cae en «Otros».
+It is split by reason, and the reason is the output the message came through (`por`; in old saves `motivo()` works it out). A copy also shows what happened to its original (`original`, recorded by `anotarRespuesta()`): without that, there is no way to know whether destroying it leaves someone unanswered. A new output that usually goes to the Trash bin is added to `MOTIVOS`; otherwise it falls under “Others”.
 
-Recuperar manda el mensaje otra vez desde la Entrada, con el mismo ticket y `rescatado`. Con esa marca el Clasificador no puede elegir `basura`: si no, la IA contradiría a la persona y el mensaje daría vueltas. No se usó `interrupt()` porque el caso tendría que seguir desde el principio, no desde la Papelera, y se perdería al reiniciar el servidor.
+Recovering sends the message again from the Entrance, with the same ticket and `rescatado`. With that mark the Sorter can't choose `basura`: otherwise the AI would contradict the person and the message would go round in circles. `interrupt()` wasn't used because the case would have to continue from the beginning, not from the Trash bin, and it would be lost on a server restart.
 
-La máquina se llamó `trituradora` un rato. `cargar()` traduce ese nombre en las partidas guardadas.
+The machine was briefly called `trituradora`. `cargar()` translates that name in saved games.
 
-### Límite de mensajes
+### Message limit
 
-`limite()` corta el gasto por abuso: es código común y va antes de la primera IA. El Clasificador no sirve para eso, porque reconocer basura ya cuesta una llamada y un mensaje bien escrito pasa igual.
+`limite()` cuts spending caused by abuse: it is ordinary code and goes before the first AI. The Sorter can't do this, because recognizing junk already costs a call and a well-written message passes anyway.
 
-La cuenta la lleva la librería `limits` y no código propio: **si algo ya está resuelto por una librería estándar, se usa esa; fue un pedido de quien lo encargó.** La cuenta es por `dia`, por máquina y por cliente, vive en memoria y se renueva con `empezarDia()`. Lo recuperado de la Papelera pasa sin contar. El valor inicial (`CUPO`) está dos veces: en `maquinas.py` y en `juego.js`.
+The `limits` library does the counting, not our own code: **if a standard library already solves something, use it; the owner asked for this.** The count is per `dia` (day), per machine and per customer, lives in memory and is renewed by `empezarDia()`. Whatever is recovered from the Trash bin passes without counting. The initial value (`CUPO`) is in two places: `machines.py` and `game.js`.
 
-### Quién escribe y qué es suyo
+### Who writes and what is theirs
 
-**El mensaje no prueba nada. La identidad y los permisos los resuelve el código, nunca la IA ni el texto: fue un pedido de quien lo encargó.** Aunque hoy todo sea inventado, es la base para crecer.
+**The message proves nothing. Identity and permissions are resolved by code, never by the AI or the text: the owner asked for this.** Even though everything is made up today, this is the base to grow on.
 
-- `Ficha.cliente` es la sesión iniciada. En el juego la imita el navegador (`#quien` y `CUENTAS`), así que no es un control de acceso de verdad: en un servicio real la pone el servidor, desde la sesión o el canal.
-- Cada pedido tiene su `cliente`. `_pedido_propio()` es la única puerta: el número del mensaje solo elige entre los pedidos propios. Cualquier máquina nueva que toque pedidos pasa por ahí.
-- Uno ajeno y uno inexistente dan el mismo resultado y la misma respuesta, para no confirmar números.
-- `caja()` vuelve a comprobarlo contra los datos: lo que mueve dinero no confía en la máquina anterior.
-- La clave del Filtro incluye a la persona. Sin eso, nombrar un pedido ajeno bloqueaba el reclamo de su dueño.
+- `Ficha.cliente` is the signed-in session. In the game the browser imitates it (`#quien` and `CUENTAS`), so it isn't real access control: in a real service the server sets it, from the session or the channel.
+- Each order has its `cliente`. `_pedido_propio()` is the only door: the number in the message only chooses among the customer's own orders. Any new machine that touches orders goes through it.
+- Someone else's order and one that doesn't exist give the same result and the same reply, so numbers are never confirmed.
+- `caja()` checks it again against the data: whatever moves money doesn't trust the previous machine.
+- The Filter's key includes the person. Without that, naming someone else's order blocked its owner's claim.
 
-Que la Caja reciba solo lo aprobado por una Persona es un consejo en su ficha, no una regla del código: el nivel 2 se juega sin Persona.
+That the Cashier should only receive what a Person approved is advice on its card, not a rule in the code: level 2 is played without a Person.
 
-### Reclamos repetidos
+### Repeated claims
 
-`Ficha` es de un solo caso. Lo que comparten los casos va en el `Store` de LangGraph (`InMemoryStore`), uno por `dia`. El `dia` es un identificador que inventa el navegador en `empezarDia()`: se renueva con cada tanda, al detener y al volver al menú.
+`Ficha` belongs to a single case. What cases share goes in LangGraph's `Store` (`InMemoryStore`), one per `dia`. The `dia` is an identifier the browser makes up in `empezarDia()`: it is renewed with each batch, on stopping, and on going back to the menu.
 
-- `caja()` anota el pedido antes de pagar. Es la protección verdadera: funciona aunque no haya Filtro.
-- `filtro()` ahorra trabajo, no protege. Puede ir en dos lugares y se da cuenta por `Ficha.tipo`, sin ajustes:
-  - **Antes del Clasificador** (sin tipo): solo copias, por cliente y texto. No compara por pedido, porque preguntar por él y después reclamarlo son dos casos. «Repetido» va a la Papelera: así no se gasta IA. Fue idea de quien lo encargó.
-  - **En la salida «reclamo»:** por cliente y número de pedido o, sin número, por cliente y texto.
-- Pasan sin anotarse las consultas ya clasificadas, lo `rescatado` y quien no tiene cuenta.
-- Si un caso termina en error, `olvidar()` borra sus notas: nadie lo atendió y el cliente tiene que poder insistir. Los pagos no se borran.
-- En un servicio real las copias necesitan vencer (por ejemplo, a los pocos minutos): hoy duran todo el `dia`, y un segundo «hola» de la misma persona cuenta como copia.
-- Mirar y anotar van juntos bajo `_candado`. Si se separan, dos reclamos a la vez cobran los dos. En un servicio real ese lugar lo ocupa una clave única en la base de datos.
+- `caja()` records the order before paying. It is the real protection: it works even without a Filter.
+- `filtro()` saves work, it doesn't protect. It can go in two places and works out which from `Ficha.tipo`, with no settings:
+  - **Before the Sorter** (no type yet): copies only, by customer and text. It doesn't compare by order, because asking about one and then claiming it are two cases. `repetido` goes to the Trash bin: no AI is spent that way. This was the owner's idea.
+  - **On the `reclamo` (claim) output:** by customer and order number or, without a number, by customer and text.
+- Already sorted questions, anything `rescatado`, and people with no account pass without being recorded.
+- If a case ends in an error, `olvidar()` erases its notes: nobody served it, and the customer must be able to insist. Payments are not erased.
+- In a real service copies need to expire (after a few minutes, for example): today they last the whole `dia`, and a second “hello” from the same person counts as a copy.
+- Looking and recording go together under `_candado`. If they are split, two claims at once both get paid. In a real service a unique key in the database takes that place.
 
-## Agregar una clase de Buscador
+## Adding a kind of Finder
 
-Cada Buscador tiene una `clase`, y cada clase es una función que anota su propio dato. Las partidas viejas no la tienen: se toman como `pedidos`.
+Each Finder has a `clase` (kind), and each kind is a function that records its own data. Old saves don't have it: they are treated as `pedidos`.
 
-1. `maquinas.py`: los datos, la función `buscar_…`, su entrada en `BUSCADORES`, el campo en `Ficha` (`None` quiere decir que buscó y no encontró) y, si el Redactor lo usa, `redactor()` y `redactor_simulado()`.
-2. `servidor.py`: el `Literal` de `Maquina.clase`.
-3. `enciclopedia.js`: `CLASES` y `DATOS`. `juego.js`: `HALLAZGO`.
-4. `arte.js`: `COLOR`, el sello en `mensaje()` y el ícono en `dato()`.
-5. `idioma.js`: los textos y el nombre de la función en `CODIGO`.
+1. `machines.py`: the data, the `buscar_…` function, its entry in `BUSCADORES`, the field in `Ficha` (`None` means it looked and found nothing) and, if the Writer uses it, `redactor()` and `redactor_simulado()`.
+2. `server.py`: the `Literal` in `Maquina.clase`.
+3. `encyclopedia.js`: `CLASES` and `DATOS`. `game.js`: `HALLAZGO`.
+4. `art.js`: `COLOR`, the stamp in `mensaje()` and the icon in `dato()`.
+5. `language.js`: the texts, and the function's name in `CODIGO`.
 
-El historial del cliente lo lee solo la Persona. No se le pasa al Redactor a propósito: es información interna.
+Only the Person reads the customer's history. It is deliberately not passed to the Writer: it is internal information.
 
-## Agregar una máquina
+## Adding a machine
 
-1. `maquinas.py`: la función, su entrada en `TIPOS` y, si anota algo nuevo, el campo en `Ficha`. Si usa IA, también una versión en `SIMULADAS`.
-2. `servidor.py`: sumarla al `Literal` de `Maquina.tipo`.
-3. `juego.js`: `TIPOS`, `TODAS` (cambia cortes como `TODAS.slice(0, 4)` de los niveles; las nuevas van al final), los valores iniciales de `opciones.barra` (siempre 9 casillas), el texto flotante en `avanzar()` y, si hay un dato nuevo, `ficha()`.
-4. `arte.js`: su dibujo en `DIBUJOS` y, si hay un dato nuevo, su sello en `mensaje()` y su ícono en `dato()`.
-5. `enciclopedia.js`: su ficha en `COSAS`, su lugar en `GRUPOS` y el dato en `DATOS`.
-6. `idioma.js`: todos sus textos en `EN` y su nombre en `CODIGO`.
+1. `machines.py`: the function, its entry in `TIPOS` and, if it records something new, the field in `Ficha`. If it uses AI, also a version in `SIMULADAS`.
+2. `server.py`: add it to the `Literal` in `Maquina.tipo`.
+3. `game.js`: `TIPOS`, `TODAS` (it changes slices such as `TODAS.slice(0, 4)` in the levels; new ones go at the end), the initial values of `opciones.barra` (always 9 slots), the floating text in `avanzar()` and, if there is new data, `ficha()`.
+4. `art.js`: its drawing in `DIBUJOS` and, if there is new data, its stamp in `mensaje()` and its icon in `dato()`.
+5. `encyclopedia.js`: its page in `COSAS`, its place in `GRUPOS` and the data in `DATOS`.
+6. `language.js`: all its texts in `EN` and its name in `CODIGO`.
 
-El tiempo de cada máquina está dos veces: `min` en `juego.js` y `tiempo` en `enciclopedia.js`. Cambiar los dos.
+Each machine's time is in two places: `min` in `game.js` and `tiempo` in `encyclopedia.js`. Change both.
 
-Los `id` son letras minúsculas sin acento y hasta cuatro números (`caja4`).
+An `id` is lowercase letters without accents plus up to four digits (`caja4`).
 
-## Probar
+## Testing
 
-**No hay pruebas automáticas.** Hasta ahora se probó a mano en el navegador y con scripts descartables.
+**There are no automated tests.** So far it has been tested by hand in the browser and with throwaway scripts.
 
-Para probar sin tocar la clave real ni gastar, conviene un servidor aparte. Guardarlo fuera del repositorio y correrlo desde la raíz con `uv run python ruta/al/archivo.py`:
+To test without touching the real key or spending, use a separate server. Save it outside the repository and run it from the root with `uv run python path/to/file.py`:
 
 ```python
 import sys, tempfile
 sys.path.insert(0, ".")
 from pathlib import Path
-import claves
+import keys
 
-# Otro .env y otro lugar del llavero: la clave real queda afuera.
-claves.ARCHIVO = Path(tempfile.mkdtemp()) / ".env"
-claves.SERVICIO = "fabrica-prueba"
-claves.ARCHIVO.write_text("USAR_HEADROOM=no\n")
+# Another .env and another place in the keyring: the real key stays out of it.
+keys.ARCHIVO = Path(tempfile.mkdtemp()) / ".env"
+keys.SERVICIO = "fabrica-prueba"
+keys.ARCHIVO.write_text("USAR_HEADROOM=no\n")
 
 import uvicorn
-import fabrica.maquinas as maquinas
-import fabrica.servidor as servidor
+import factory.machines as machines
+import factory.server as server
 
-def prohibido(*a, **k):
-    raise AssertionError("se intentó usar la IA real")
+def forbidden(*a, **k):
+    raise AssertionError("tried to use the real AI")
 
-maquinas.crear_modelo = prohibido
-uvicorn.run(servidor.app, host="127.0.0.1", port=8125, log_level="warning")
+machines.crear_modelo = forbidden
+uvicorn.run(server.app, host="127.0.0.1", port=8125, log_level="warning")
 ```
 
-Qué mirar después de un cambio: los tres niveles sin IA, los dos idiomas, que una fábrica mal armada pierda, la Persona (aprobar y rechazar), la ventana de la E, la consola sin errores, 375 px de ancho y el tamaño de la interfaz en 60 % y 120 %.
+What to check after a change: the three levels without AI, both languages, that a badly built factory loses, the Person (approve and reject), the E window, a console without errors, a 375 px width, and the interface size at 60% and 120%.
 
-## Bitácora de problemas
+## Problem log
 
-`bitacora/` es un registro personal de quien encargó el juego: cómo se descubrió cada problema y cómo se resolvió. **Git la ignora y nunca se sube, ni al repositorio ni a ningún otro servicio** (nada de `git add -f`). Por eso puede faltar en una copia nueva.
+`bitacora/` is the owner's personal log, in Spanish: how each problem was found and how it was solved. **Git ignores it and it is never uploaded, neither to the repository nor to any other service** (no `git add -f`). That's why it may be missing from a fresh copy.
 
-Al resolver un problema, anotarlo ahí en el mismo momento, con el formato y el tope de líneas de su `README.md`. Incluye los errores de quien programa, no solo los del código, y qué falta comprobar.
+When a problem is solved, write it down there right away, following the format and line cap in its `README.md`. Include mistakes made by whoever is programming, not only the code's, and what is still unchecked.
 
-## Cosas que ya mordieron
+## Things that already bit us
 
-- Con la pestaña oculta el navegador no dibuja. La simulación sigue con un `setInterval`.
-- Dibujar todo en cada cuadro era lento sin placa de video. Hay dos lienzos: `#fondo` (quieto, se rehace solo si cambia `firma`) y `#lienzo` (lo que se mueve). Las máquinas paradas se reutilizan ya dibujadas.
-- Al arrastrar una máquina, las cintas se rehacen siempre desde el trazado que tenían al empezar (`arrastre.cintas`). Si se parte del paso anterior, cada cinta que la máquina roza queda deformada.
-- El buscador de cintas (`camino()`) permite doblar en la última casilla. Si se le exige llegar derecho, con una sola casilla libre entre máquinas da vueltas raras.
-- El terreno es más grande que la pantalla (`CAMPO`) y la cámara está en `camara`. Para pasar de pantalla a terreno se usa siempre `vista`. Mientras `camara.auto` sea verdadero, la fábrica se encuadra sola.
-- Los nombres de las salidas se dibujan después de todas las máquinas, o la de al lado los tapa.
-- Para simular toques en una pestaña oculta hay que forzar antes un cuadro (una captura alcanza): sin eso, las medidas son las viejas.
-- `medir()` resta el alto de la barra para que nada quede tapado.
-- El tamaño de la interfaz usa `zoom: var(--z)`. Adentro de esos elementos, toda medida que venga de afuera (`--abajo`, `vw`, `dvh`) se divide por `--z`.
-- El `Origin` de las pruebas con `curl` tiene que coincidir con la dirección usada, o responde 403.
-- Google contesta 400, y no 401, cuando la clave está mal: ver `clave_rechazada()`.
-- Headroom solo arma direcciones terminadas en `/v1`. Con las demás, `compresor.py` va directo.
-- `InMemorySaver` e `InMemoryStore` guardan todo en memoria: al reiniciar se pierden los casos en espera y el registro de devoluciones.
+- With the tab hidden the browser doesn't draw. The simulation carries on with a `setInterval`.
+- Drawing everything on every frame was slow without a graphics card. There are two canvases: `#fondo` (still, redrawn only if `firma` changes) and `#lienzo` (what moves). Idle machines are reused already drawn.
+- When dragging a machine, belts are always rebuilt from the route they had at the start (`arrastre.cintas`). Starting from the previous step leaves every belt the machine brushes past deformed.
+- The belt pathfinder (`camino()`) allows turning in the last cell. If it has to arrive straight, with a single free cell between machines it makes odd detours.
+- The ground is larger than the screen (`CAMPO`) and the camera is in `camara`. To go from screen to ground always use `vista`. While `camara.auto` is true, the factory frames itself.
+- Output names are drawn after all the machines, or the neighbor covers them.
+- To simulate touches in a hidden tab, force a frame first (a screenshot is enough): otherwise the measurements are the old ones.
+- `medir()` subtracts the bar's height so nothing is covered.
+- The interface size uses `zoom: var(--z)`. Inside those elements, every measurement from outside (`--abajo`, `vw`, `dvh`) is divided by `--z`.
+- In `curl` tests the `Origin` has to match the address used, or it answers 403.
+- Google answers 400, not 401, when the key is wrong: see `clave_rechazada()`.
+- Headroom only builds addresses ending in `/v1`. For the rest, `compressor.py` goes direct.
+- `InMemorySaver` and `InMemoryStore` keep everything in memory: on restart, waiting cases and the refund log are lost.
 
-## Qué falta
+## What's missing
 
-Nada de esto está empezado:
+None of this has been started:
 
-- Iniciar sesión con una cuenta verdadera de OpenRouter. Se probó contra una imitación.
-- Jugar con claves verdaderas de OpenAI, Anthropic y Google. Se probó la conexión con claves inventadas y el resto con un proveedor simulado.
-- Pruebas automáticas de `construir()`, de las protecciones del servidor y de los niveles.
-- Más niveles: ciclos, varios agentes, memoria entre conversaciones y reintentos.
-- Identidad verdadera: hoy quien juega elige quién escribe. Antes de usar pedidos, dinero o clientes reales, tiene que salir de una sesión o del canal (número de WhatsApp) y la tiene que poner el servidor.
-- Bloquear a quien manda basura: al destruir un mensaje en la Papelera, una persona puede marcar a quien lo envió, y a la tercera marca se lo frena en la Entrada, antes de gastar IA. Se dejó para un servicio real: acá los clientes son inventados y quien juega se bloquearía solo. Las marcas las pone siempre una persona, nunca la IA; vencen (por ejemplo, a los 30 días), el bloqueo se puede deshacer y la identidad viene del canal.
-- Un tope de gasto por día para toda la fábrica. El Límite frena a una persona, no a muchas a la vez ni a quien cambia de número. Mientras tanto, el freno es el límite de gasto en la cuenta del proveedor.
-- Un nivel con un troll, para enseñar el Límite.
-- Para ofrecerlo como servicio haría falta otro diseño: usuarios, claves por cliente, límites de gasto, una base de datos para los casos en espera y monitoreo. El servidor actual no es el punto de partida para publicar.
+- Signing in with a real OpenRouter account. It was tested against an imitation.
+- Playing with real OpenAI, Anthropic and Google keys. The connection was tested with made-up keys and the rest with a simulated provider.
+- Automated tests for `construir()`, the server's protections and the levels.
+- More levels: loops, several agents, memory across conversations, and retries.
+- Real identity: today the player chooses who writes. Before using real orders, money or customers, it has to come from a session or from the channel (a WhatsApp number), and the server has to set it.
+- Blocking people who send junk: when destroying a message in the Trash bin, a person can flag the sender, and on the third flag they are stopped at the Entrance, before any AI is spent. It was left for a real service: here customers are made up and players would block themselves. Flags are always set by a person, never by the AI; they expire (after 30 days, for example), the block can be undone, and the identity comes from the channel.
+- A daily spending cap for the whole factory. The Limiter stops one person, not many at once or someone who changes numbers. Meanwhile, the brake is the spending limit on the provider's account.
+- A level with a troll, to teach the Limiter.
+- Offering it as a service would need a different design: users, keys per customer, spending limits, a database for waiting cases, and monitoring. The current server is not the starting point for publishing.

@@ -1,8 +1,8 @@
-import { T, cartel, cintaBase, dato, en, flechas, globo, maquina as pintarMaquina, mensaje as dibujarMensaje, suelo, trazar } from "/web/arte.js";
-import { abrirEnciclopedia, cartel as mostrarCartel, CLASES, cosa, h, icono, iconoDato, mirando, pintarEstado, prepararEnciclopedia, receta, sinCartel } from "/web/enciclopedia.js";
-import { IDIOMAS, lugarNumeros, nombresEnCodigo, ponerIdioma, tr } from "/web/idioma.js";
-import { ponerVolumen, sonar } from "/web/sonido.js";
-import { hacerArrastrables } from "/web/ventanas.js";
+import { T, cartel, cintaBase, dato, en, flechas, globo, maquina as pintarMaquina, mensaje as dibujarMensaje, suelo, trazar } from "/web/art.js";
+import { abrirEnciclopedia, cartel as mostrarCartel, CLASES, cosa, h, icono, iconoDato, mirando, pintarEstado, prepararEnciclopedia, receta, sinCartel } from "/web/encyclopedia.js";
+import { IDIOMAS, lugarNumeros, nombresEnCodigo, ponerIdioma, tr } from "/web/language.js";
+import { ponerVolumen, sonar } from "/web/sound.js";
+import { hacerArrastrables } from "/web/windows.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -94,7 +94,7 @@ let globos = {}; // lo último que dijo un cliente (entrada) y lo último que re
 const claseValida = (c) => (Object.hasOwn(CLASES, c ?? "") ? c : "pedidos"); // las partidas viejas no la tienen
 // Lo que el dueño cuenta de su tienda. Es uno solo para toda la fábrica: lo agregan al mensaje las máquinas Información.
 const NEGOCIO = "Abrimos de lunes a sábado, de 9 a 20.\nEnviamos a todo el país. Tarda de 3 a 5 días.\nPuedes pagar con tarjeta o transferencia.\nTenemos mochilas negras y azules.";
-const CUPO = 3, cupoDe = (m) => m.cupo ?? CUPO; // mensajes por persona y por día; el mismo valor que en maquinas.py
+const CUPO = 3, cupoDe = (m) => m.cupo ?? CUPO; // mensajes por persona y por día; el mismo valor que en machines.py
 const negocio = () => opciones.negocio || tr(NEGOCIO);
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);

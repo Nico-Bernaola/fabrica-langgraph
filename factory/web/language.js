@@ -180,7 +180,7 @@ const EN = {
   "Esta computadora no tiene un llavero cifrado, así que el juego no guarda claves.": "This computer has no encrypted keychain, so the game won't store keys.", "No hay conexión con el servidor del juego.": "No connection to the game server.", "El servidor no respondió bien": "The server didn't respond properly", "Conexión comprobada y guardada.": "It works, and it's saved.", "Clave guardada en el llavero y eliminada del archivo .env.": "Done: it's in the keychain and no longer in the .env file.", "Clave borrada de esta computadora.": "The key was deleted from this computer.",
   "¿Confirmar?": "Sure? Click again", "¿Confirmar? No se puede deshacer": "Sure? This can't be undone", "Progreso": "Progress", "Progreso borrado": "Progress deleted", "Borrar niveles y sandbox": "Delete levels and sandbox",
 
-  // Avisos del servidor (claves.py, maquinas.py y servidor.py)
+  // Avisos del servidor (keys.py, machines.py y server.py)
   "No hay ninguna IA conectada. Conéctala en Ajustes, desde el menú": "No AI connected yet. Do it in Settings, from the menu", "No hay ninguna clave en el archivo .env": "There's no key in the .env file",
   "La Entrada no está conectada a nada": "The Entrance isn't connected to anything", "No hay ninguna máquina entre la Entrada y el Camión": "There's no machine between the Entrance and the Truck", "Hay una cinta mal conectada": "A belt is connected wrong", "Ese caso ya no está en espera": "That case is no longer waiting",
   "Pedido rechazado: viene de otra página": "Request rejected: it comes from another page", "Los datos no son válidos": "The data isn't valid",

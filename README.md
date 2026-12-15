@@ -1,155 +1,157 @@
-# Fábrica
+# Factory
 
-Un juego para aprender [LangGraph](https://langchain-ai.github.io/langgraph/) construyendo, inspirado en Factorio. Armás una fábrica que atiende a los clientes de una tienda: las máquinas hacen el trabajo, las cintas las conectan y los mensajes viajan de una a otra. Lo que dibujás se ejecuta de verdad como un grafo de LangGraph.
+A game for learning [LangGraph](https://langchain-ai.github.io/langgraph/) by building, inspired by Factorio. You put together a factory that serves a shop's customers: machines do the work, belts connect them, and messages travel from one to the next. Whatever you draw really runs as a LangGraph graph.
 
-![Una fábrica a medio construir](docs/captura.jpg)
+![A factory at work](docs/screenshot.jpg)
 
-| En el juego | En LangGraph |
+| In the game | In LangGraph |
 |---|---|
-| Máquina | Nodo |
-| Cinta | Arista |
-| Máquina con dos salidas | Arista condicional |
-| Mensaje con sus sellos | Estado |
-| Persona que aprueba | `interrupt()` |
+| Machine | Node |
+| Belt | Edge |
+| Machine with two outputs | Conditional edge |
+| Message with its stamps | State |
+| Person who approves | `interrupt()` |
 
-## Empezar
+## Getting started
 
-Necesitás [uv](https://docs.astral.sh/uv/getting-started/installation/), que instala también la versión correcta de Python (3.13).
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right version of Python (3.13).
 
 ```bash
 git clone https://github.com/Nico-Bernaola/fabrica-langgraph.git
 cd fabrica-langgraph
-uv run python -m fabrica
+uv run python -m factory
 ```
 
-Después abrí http://localhost:8123
+Then open http://localhost:8123
 
-**Para probarlo no hace falta ninguna clave:** elegí «Jugar sin IA» o «Sandbox».
+**You don't need an API key to try it:** choose “Play without AI” or “Sandbox”.
 
-Está en español e inglés. El idioma se cambia en el menú o en Ajustes.
+The game is in Spanish and English. Switch languages in the menu or in Settings.
 
-## Modos
+## Modes
 
-- **Jugar:** tres niveles y un modo libre, con IA real. Necesita una clave de tu proveedor de IA y gasta tokens.
-- **Jugar sin IA:** los mismos niveles con IA simulada. Comparte el progreso con «Jugar».
-- **Sandbox:** todas las máquinas, sin objetivos y con clientes al azar. Empieza con IA simulada; arriba se cambia a la tuya.
+- **Play:** three levels and a free mode, with real AI. It needs a key from your AI provider and spends tokens.
+- **Play without AI:** the same levels with simulated AI. It shares its progress with “Play”.
+- **Sandbox:** every machine, no goals, and random customers. It starts with simulated AI; switch to yours at the top.
 
-La primera vez que elegís IA real, el juego avisa los costos, los riesgos y las condiciones. Si no tenés una IA conectada, te lleva a conectarla. Se vuelven a leer en Ajustes.
+The first time you choose real AI, the game explains the costs, the risks and the terms. If no AI is connected, it takes you to connect one. You can read the terms again in Settings.
 
-## Controles
+## Controls
 
-| Control | Qué hace |
+| Control | What it does |
 |---|---|
-| E | Ver todas las máquinas, o cerrar la ventana abierta |
-| 1 a 9 | Tomar una máquina de la barra |
-| Clic | Poner la máquina, o abrir una que ya está |
-| Arrastrar | Mover una máquina, o tender una cinta desde su flecha. Si la soltás antes de llegar, queda ahí: arrastrá su punta para alargarla o acortarla |
-| Q | Soltar la máquina de la mano, o copiar la que señalás |
-| Rueda | Acercar o alejar |
-| Arrastrar el terreno, o W A S D | Mover la cámara |
-| C | Centrar la fábrica |
-| Clic derecho sostenido | Quitar una máquina o una cinta |
-| Ctrl+Z / Ctrl+Y | Deshacer / rehacer |
-| Alt+clic | Ver la ficha de una máquina |
+| E | See all machines, or close the open window |
+| 1 to 9 | Take a machine from the bar |
+| Click | Place a machine, or open one already there |
+| Drag | Move a machine, or lay a belt from its arrow. If you let go before it arrives, it stays there: drag its tip to make it longer or shorter |
+| Q | Drop the machine in hand, or copy the one you point at |
+| Wheel | Zoom in or out |
+| Drag the ground, or W A S D | Move the camera |
+| C | Center the factory |
+| Hold right click | Remove a machine or a belt |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Alt+click | See a machine's page |
 
-Para leer qué dice cada cliente, tocá la Entrada. Para leer qué recibió, tocá el Camión. También podés tocar un mensaje mientras viaja.
+To read what each customer says, click the Entrance. To read what they received, click the Truck. You can also click a message while it travels.
 
-Cada caso lleva un número de ticket, quién escribe y si es consulta o reclamo.
+Each case shows a ticket number, who is writing, and whether it is a question or a claim.
 
-El tamaño de los botones y las ventanas se cambia en **Ajustes → Tamaño de la interfaz**.
+Change the size of buttons and windows in **Settings → Interface size**.
 
-## Qué puede buscar el Buscador
+## What the Finder can look up
 
-Seleccioná un Buscador ya colocado para elegir su clase. Para buscar dos cosas, poné dos seguidos.
+Click a Finder you have already placed to choose its kind. To look up two things, put two in a row.
 
-| Clase | Qué necesita | Qué anota |
+| Kind | What it needs | What it writes down |
 |---|---|---|
-| Pedidos | Un número de 4 cifras en el mensaje, de un pedido de quien escribe | Producto, precio y entrega |
-| Stock | El nombre de un producto | Unidades y precio |
-| Envíos | Una ciudad | Días y costo |
-| Clientes | Quién escribe | Compras y devoluciones |
+| Orders | A 4-digit number in the message, for an order that belongs to the writer | Product, price and delivery |
+| Stock | A product name | Units and price |
+| Shipping | A city | Days and cost |
+| Customers | Who is writing | Purchases and refunds |
 
-## De quién es cada pedido
+## Who owns each order
 
-En los modos libres elegís quién escribe, junto al mensaje. Eso imita una sesión iniciada: el juego sabe quién es por ahí, nunca por lo que dice el texto. Cada cliente solo puede ver y reclamar **sus** pedidos. Uno ajeno responde igual que uno que no existe, aunque el mensaje jure ser el dueño. Lo comprueba código común, no la IA.
+In the free modes you choose who is writing, next to the message. That imitates a signed-in session: the game knows who it is from there, never from what the text says. Each customer can only see and claim **their own** orders. Someone else's order gets the same answer as one that doesn't exist, even if the message swears to be the owner. Ordinary code checks this, not the AI.
 
-La Caja lo vuelve a comprobar antes de pagar, pero no sabe si un reclamo es una trampa. Conviene que solo reciba lo que aprobó una Persona.
+The Cashier checks it again before paying, but it can't tell whether a claim is a trick. It's best if it only receives what a Person approved.
 
-## Controlar el tiempo
+## Controlling time
 
-Abajo están pausa, play, ×2, ×3 y ×4. La barra espaciadora pausa y continúa. En pausa puedes abrir las máquinas, leer los mensajes y decidir con calma. Ningún caso vence: la Persona espera lo que haga falta.
+At the bottom are pause, play, ×2, ×3 and ×4. The space bar pauses and resumes. While paused you can open machines, read messages and decide calmly. No case expires: the Person waits as long as needed.
 
-## Reclamos repetidos
+## Repeated claims
 
-- **La Caja paga cada pedido una sola vez,** aunque llegue el mismo reclamo varias veces. Al seleccionarla se ve el registro de devoluciones.
-- **El Filtro** separa lo nuevo de lo repetido. Puede ir en dos lugares, o en los dos:
-  - **Primero de todo**, con «repetido» a una Papelera: frena las copias, el mismo texto de la misma persona, antes de gastar IA.
-  - **En la salida «reclamo» del Clasificador**, con «repetido» al Redactor: reconoce el mismo pedido aunque cambien las palabras.
+- **The Cashier pays each order only once,** even if the same claim arrives several times. Click it to see the refund log.
+- **The Filter** splits what is new from what is repeated. It can go in two places, or in both:
+  - **First of all**, with “repeated” going to a Trash bin: it stops copies (the same text from the same person) before any AI is spent.
+  - **On the Sorter's “claim” output**, with “repeated” going to the Writer: it spots the same order even if the words change.
 
-Lo que recuperás de la Papelera pasa siempre. Los mensajes «sin cuenta» también: no se puede saber si son de la misma persona.
+Whatever you recover from the Trash bin always goes through. So do messages with no account: there's no way to know whether they come from the same person.
 
-El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o al volver al menú. Los mensajes que escribes de a uno comparten el registro.
+The log starts from zero with each batch of messages, when you stop the factory, or when you go back to the menu. Messages you write one by one share the log.
 
-## Límite de mensajes
+## Message limit
 
-Reconocer un mensaje basura ya cuesta una llamada a la IA, y uno bien escrito puede pasar por cliente. El **Límite** frena a quien escribe de más antes de gastar nada: deja pasar unos pocos mensajes por persona y por día, y los demás salen por «excedido».
+Recognizing a junk message already costs an AI call, and a well-written one can pass for a customer. The **Limiter** stops people who write too much before anything is spent: it lets through a few messages per person per day, and the rest leave through “over limit”.
 
-Va justo después de la Entrada. Conectá «excedido» a una Papelera. Al seleccionarlo elegís cuántos mensajes permite: 1, 3, 5 o 10. Los mensajes que escribís vos cuentan para la persona que elegiste; para volver a empezar, usá «Empezar otro día».
+It goes right after the Entrance. Connect “over limit” to a Trash bin. Click it to choose how many messages it allows: 1, 3, 5 or 10. Messages you write count for the person you chose; to start over, use “Start a new day”.
 
-La cuenta la lleva [`limits`](https://limits.readthedocs.org), una librería muy usada para esto.
+The counting is done by [`limits`](https://limits.readthedocs.org), a library widely used for this.
 
-## Mensajes basura
+## Junk messages
 
-El Clasificador puede separar la publicidad, las estafas y el texto sin sentido. Conecta su salida «basura» a una **Papelera**: los aparta sin contestar y sin gastar tokens en una respuesta. Sin esa cinta, siguen como consulta. Están en el modo libre y en el sandbox.
+The Sorter can set aside ads, scams and gibberish. Connect its “junk” output to a **Trash bin**: it keeps them without replying and without spending tokens on an answer. Without that belt, they go on as questions. Both are available in free mode and in the sandbox.
 
-La IA puede equivocarse, así que nada se destruye solo. El número naranja de la Papelera dice cuántos mensajes faltan revisar. Al seleccionarla, decides qué hacer con cada uno:
+The AI can get it wrong, so nothing is destroyed on its own. The orange number on the Trash bin says how many messages are left to review. Click it to see them grouped by reason (repeated, junk, over the limit) and decide:
 
-- **Recuperar:** vuelve a la Entrada con el mismo ticket. El Clasificador ya no puede tomarlo como basura.
-- **Destruir:** se borra para siempre.
+- **Recover:** it goes back to the Entrance with the same ticket, and no machine sends it back for the same reason.
+- **Destroy:** it is deleted for good.
 
-Guarda los últimos 50 en tu navegador, aunque cierres el juego.
+Each copy says what happened to its original. If the original already got a reply, you can destroy the copy without leaving anyone unanswered.
 
-## Lo que la IA sabe del negocio
+It keeps the last 50 in your browser, even if you close the game.
 
-La máquina **Información** le agrega a cada mensaje un texto con lo que cualquiera puede saber de tu negocio: horario, envíos, pagos, productos. No usa IA ni contesta: le da contexto al Redactor. Va en cualquier punto antes de él, y al seleccionarla se edita el texto. Si un mensaje no pasa por ella, el Redactor no conoce el negocio. El texto es uno solo, aunque pongas varias.
+## What the AI knows about the business
 
-Está en el modo libre y en el sandbox. En los tres niveles no hace falta: el Redactor ya trae ese texto y se edita ahí. Para datos que cambian seguido, como el stock, conviene un Buscador.
+The **Info board** machine adds a text to each message with what anyone may know about your business: opening hours, shipping, payments, products. It uses no AI and doesn't reply: it gives the Writer context. It goes anywhere before the Writer, and you click it to edit the text. If a message doesn't pass through it, the Writer doesn't know the business. There is a single text, even if you place several.
 
-Si falta un dato, la IA le avisa al cliente que lo consulta con el equipo y el caso queda marcado como **pendiente**: alguien tiene que responderle. Agrega el dato al texto para la próxima vez. Eso reduce los inventos, pero no los elimina: lo importante, como pagar, lo decide siempre el código. Con IA real, el texto se envía a tu proveedor: no pongas claves ni datos privados.
+It is available in free mode and in the sandbox. The three levels don't need it: there the Writer already has the text, and you edit it there. For data that changes often, such as stock, use a Finder.
 
-## Conectar tu IA
+If something is missing, the AI tells the customer it will check with the team, and the case is marked as **pending**: someone has to reply. Add the missing detail to the text for next time. This reduces made-up answers but doesn't remove them: anything important, such as paying, is always decided by code. With real AI, the text is sent to your provider: don't put keys or private data in it.
 
-**Lo más simple:** en **Ajustes**, tocá «Conectar con OpenRouter», iniciá sesión y aceptá. No hay que copiar ninguna clave. Las llamadas se pagan con el saldo de tu cuenta, y la clave que se crea viene con un tope propuesto de 5 dólares, que podés cambiar o anular en OpenRouter.
+## Connecting your AI
 
-Si ya tenés una clave, elegí el proveedor y pegala:
+**The simplest way:** in **Settings**, choose “Connect with OpenRouter”, sign in and accept. There is no key to copy. Calls are paid from your account's balance, and the key it creates comes with a suggested cap of 5 dollars, which you can change or revoke in OpenRouter.
 
-| Proveedor | Modelo si no elegís uno |
+If you already have a key, choose the provider and paste it:
+
+| Provider | Model if you don't choose one |
 |---|---|
 | OpenAI | `gpt-6-luna` |
 | OpenRouter | `openai/gpt-6-luna` |
 | Anthropic | `claude-haiku-5-5` |
 | Google | `gemini-3.5-flash-lite` |
-| Otro | Escribís la dirección y el modelo. Sirve cualquier servicio compatible con OpenAI, o una IA en tu computadora como Ollama |
+| Other | You type the address and the model. Any OpenAI-compatible service works, or an AI on your own computer such as Ollama |
 
-La clave se comprueba con un pedido mínimo, que gasta unos pocos tokens, y se guarda cifrada en el llavero de tu sistema; no queda en el navegador ni en la carpeta del proyecto.
+The key is checked with a minimal request, which spends a few tokens, and is stored encrypted in your system's keyring. It doesn't stay in the browser or in the project folder.
 
-También se puede usar un archivo `.env` (copiá `.env.example`), pero ahí queda **sin cifrar**. Git lo ignora: no lo subas nunca.
+You can also use a `.env` file (copy `.env.example`), but there it is **not encrypted**. Git ignores it: never upload it.
 
-El llavero no protege de un programa malicioso que ya corra con tu usuario: podría pedirle la clave mientras tu sesión está abierta.
+The keyring doesn't protect you from a malicious program already running as your user: it could ask for the key while your session is open.
 
-## Headroom (opcional)
+## Headroom (optional)
 
-Si tenés instalado [Headroom](https://pypi.org/project/headroom-ai/), las llamadas a la IA pasan por él para gastar menos tokens. Si no está, el juego habla directo con el proveedor. Con Google y con una IA local siempre habla directo. Se apaga con `USAR_HEADROOM=no` en `.env`.
+If you have [Headroom](https://pypi.org/project/headroom-ai/) installed, AI calls go through it to spend fewer tokens. If not, the game talks to the provider directly. With Google and with a local AI it always talks directly. Turn it off with `USAR_HEADROOM=no` in `.env`.
 
-## Límites
+## Limitations
 
-- Corre solo en tu computadora. **No lo publiques en internet así como está:** no tiene usuarios, ni control de gasto, ni guarda nada en una base de datos.
-- Con IA real solo se jugó usando un servicio compatible con OpenAI. Con OpenAI, Anthropic y Google se comprobó la conexión, pero todavía no se jugó con una clave verdadera. El inicio de sesión de OpenRouter se probó contra una imitación, no con una cuenta real.
-- Los pedidos y las devoluciones son de mentira. No se mueve plata.
-- Se probó en Linux con GNOME y en el navegador integrado de Claude (Chromium). En macOS y Windows no se probó.
+- It only runs on your computer. **Don't publish it on the internet as it is:** it has no users, no spending control, and no database.
+- With real AI it has only been played using an OpenAI-compatible service. The connection to OpenAI, Anthropic and Google was checked, but nobody has played with a real key yet. OpenRouter sign-in was tested against an imitation, not a real account.
+- Orders and refunds are made up. No money moves.
+- It was tested on Linux with GNOME and in Claude's built-in browser (Chromium). It hasn't been tested on macOS or Windows.
 
-## Para seguir desarrollando
+## Developing further
 
-Leé [AGENTS.md](AGENTS.md): explica cómo está armado, qué reglas de seguridad no hay que romper, cómo agregar una máquina y qué falta.
+Read [AGENTS.md](AGENTS.md): it explains how the project is built, which security rules must not be broken, how to add a machine and what is missing.
 
-Las fuentes Overpass y Overpass Mono tienen su licencia en `fabrica/web/fuentes/`.
+The Overpass and Overpass Mono fonts have their licenses in `factory/web/fonts/`.

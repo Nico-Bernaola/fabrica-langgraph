@@ -19,7 +19,7 @@ import keyring
 from dotenv import dotenv_values
 from keyring.errors import KeyringError, PasswordDeleteError
 
-from proveedores import PROVEEDORES, url_valida
+from providers import PROVEEDORES, url_valida
 
 VARIABLE = "IA_CLAVE"
 ARCHIVO = Path(__file__).parent / ".env"

@@ -4,10 +4,10 @@ import openai
 from langchain_openai import ChatOpenAI
 from langchain_openai.chat_models.base import BaseChatOpenAI
 
-import claves
-import compresor
-from claves import Conexion
-from proveedores import PROVEEDORES
+import keys
+import compressor
+from keys import Conexion
+from providers import PROVEEDORES
 
 # Lugar para que piense un modelo que no acepta responder sin razonar. Esos tokens también se cobran.
 MARGEN = 2000
@@ -30,10 +30,10 @@ def _armar(c: Conexion, extras: dict, max_tokens: int, url: str, cliente=None, *
 
 
 def crear_modelo(max_tokens: int = 600) -> BaseChatOpenAI:
-    c = claves.leer()
+    c = keys.leer()
     # Una clave puesta a mano en .env no pasó por probar(): se supone la primera forma.
     extras = c.extras if c.extras is not None else PROVEEDORES[c.proveedor].sin_razonar[0]
-    url, cliente = compresor.conexion(c.url)
+    url, cliente = compressor.conexion(c.url)
     return _armar(c, extras, max_tokens, url, cliente)
 
 

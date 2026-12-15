@@ -1,7 +1,7 @@
 [project]
 name = "fabrica-langgraph"
 version = "0.1.0"
-description = "Un juego tipo Factorio para aprender LangGraph: las máquinas son nodos y las cintas, aristas."
+description = "A Factorio-like game for learning LangGraph: machines are nodes and belts are edges."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -16,11 +16,11 @@ dependencies = [
     "uvicorn>=0.57.0",
 ]
 
-# Es una aplicación, no una librería: no se empaqueta ni se publica.
+# It's an application, not a library: it isn't packaged or published.
 [tool.uv]
 package = false
 
-# Todo se descarga del índice oficial de Python.
+# Everything comes from the official Python index.
 [[tool.uv.index]]
 url = "https://pypi.org/simple"
 default = true
