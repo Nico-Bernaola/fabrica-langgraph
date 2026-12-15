@@ -178,3 +178,13 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 #condiciones dl { margin: 14px 0; display: grid; gap: 12px; } #condiciones dt { font-weight: 800; } #condiciones dd { margin: 0; color: var(--suave); }
 #condiciones-estado { padding: 8px 12px; background: var(--hueco); border-radius: 3px; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .medidor[hidden] + .medidor { margin-left: auto; } }
+
+/* Ventanas que se arrastran: ver ventanas.js. El código se puede seguir copiando. */
+.panel, dialog { user-select: none; -webkit-user-select: none; } .panel pre, dialog pre, dialog input, dialog textarea { user-select: text; -webkit-user-select: text; }
+.panel h2, dialog h2, dialog .cabeza, #enciclopedia .titulo { cursor: grab; touch-action: none; } .arrastrando, .arrastrando * { cursor: grabbing !important; }
+
+/* Límite: mensajes por persona */
+.cupos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .cupos button { background: var(--hueco); } .cupos + .suave { margin-top: 8px; } #v-cupo .fila { margin-top: 10px; }
+.cupos [aria-pressed=true] { background: var(--naranja); color: var(--tinta); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; } .cupos [aria-pressed=true]:disabled { opacity: 1; }
+/* Con ocho máquinas o más, en celular las casillas se angostan para entrar todas. */
+@media (max-width: 480px) { .rapida { width: 100%; justify-content: center; } #barra { flex: 0 1 auto; min-width: 0; } #barra button { flex: 0 1 46px; min-width: 0; } #barra canvas { max-width: 100%; height: auto; } .rapida .abrir-enciclopedia { flex: none; width: 42px; } }

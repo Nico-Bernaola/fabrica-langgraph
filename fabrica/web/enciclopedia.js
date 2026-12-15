@@ -1,13 +1,13 @@
 // Qué es cada cosa de la fábrica: cartel al pasar el mouse, ventana de máquina y enciclopedia.
 import { dato, pieza } from "/web/arte.js";
-import { tr } from "/web/idioma.js";
+import { nombresEnCodigo, tr } from "/web/idioma.js";
 
 const $ = (id) => document.getElementById(id);
 // Traduce solo el textContent. Lo que va como hijo suelto se traduce antes de pasarlo.
 export const h = (tipo, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tipo), props); if (typeof props.textContent === "string") e.textContent = tr(props.textContent); e.append(...hijos.filter(Boolean)); return e; };
 
-export const DATOS = { mensaje: "Mensaje", tipo: "Consulta, reclamo o basura", pedido: "Pedido", stock: "Stock", envio: "Envío", historial: "Historial", repetido: "Nuevo o repetido", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
-export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["buscador", "filtro", "caja", "persona", "papelera"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
+export const DATOS = { mensaje: "Mensaje", tipo: "Consulta, reclamo o basura", pedido: "Pedido", stock: "Stock", envio: "Envío", historial: "Historial", repetido: "Nuevo o repetido", cupo: "Si superó el límite", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
+export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["limite", "buscador", "filtro", "caja", "persona", "papelera"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
 export const COSAS = {
   redactor: { nombre: "Redactor", ia: true, que: "Una IA que escribe la respuesta para el cliente.",
     lee: ["mensaje", "pedido", "stock", "envio", "repetido", "plata", "revision"], da: ["respuesta"], tiempo: "1,4 s, o lo que tarde la IA", gasto: "Unos 200 tokens (fragmentos de palabra) por mensaje",
@@ -30,9 +30,14 @@ export const COSAS = {
     ojo: "Es el mismo reclamo si tiene el mismo número de pedido. Sin número, solo lo detecta si el cliente repite el mismo texto.", uso: "Colócalo después de la salida «reclamo» del Clasificador. Envía los repetidos directo al Redactor. Si va antes, confunde una consulta anterior con el mismo reclamo.",
     real: "El control que evita atender y pagar dos veces el mismo caso.", codigo: 'compile(store=memoria)', con: ["clasificador", "buscador", "redactor"] },
   papelera: { nombre: "Papelera", que: "Guarda los mensajes basura hasta que decidas: recuperarlos o destruirlos.",
-    lee: [], da: [], tiempo: "0,9 s", uso: "Conéctala a la salida «basura» del Clasificador. Selecciónala para revisar cada mensaje.",
+    lee: [], da: [], tiempo: "0,9 s", uso: "Conéctala a la salida «basura» del Clasificador o a «excedido» del Límite. Selecciónala para revisar cada mensaje.",
     ojo: "Mientras un mensaje está aquí, nadie le responde. Guarda los últimos 50. El número naranja indica cuántos faltan revisar.",
-    real: "La carpeta de correo no deseado.", codigo: 'add_edge("papelera", END)', con: ["clasificador"] },
+    real: "La carpeta de correo no deseado.", codigo: 'add_edge("papelera", END)', con: ["clasificador", "limite"] },
+  limite: { nombre: "Límite", que: "Deja pasar solo unos pocos mensajes por persona cada día.",
+    lee: ["mensaje"], da: ["cupo"], tiempo: "0,3 s", salidas: [["pasa", "todavía le quedan mensajes"], ["excedido", "ya usó todos los del día"]],
+    uso: "Colócalo justo después de la Entrada, antes de cualquier IA. Conecta «excedido» a una Papelera. Selecciónalo para elegir cuántos mensajes permite.",
+    ojo: "Cuenta mensajes, no los lee: así frena a quien escribe de más sin gastar tokens. Con un límite muy bajo, también frena a clientes reales.",
+    real: "El límite de uso que tiene cualquier servicio en internet, por número de teléfono o por cuenta.", codigo: 'limitador.hit(RateLimitItemPerDay(3), cliente)', con: ["entrada", "clasificador", "papelera"] },
   persona: { nombre: "Persona", que: "Detiene el mensaje hasta que decidas si se aprueba.",
     lee: ["mensaje", "pedido", "historial"], da: ["revision"], tiempo: "Hasta que decidas", salidas: [["sí", "lo aprobaste"], ["no", "lo rechazaste"]],
     ojo: "Colócala después del Buscador para ver los datos del pedido antes de decidir. Los demás mensajes no se detienen.",
@@ -44,7 +49,7 @@ export const COSAS = {
   cinta: { nombre: "Cinta", que: "Lleva los mensajes de una máquina a la siguiente.",
     ojo: "De cada flecha sale una sola cinta, pero a una máquina le pueden llegar varias.", uso: "Arrastra desde la flecha naranja de una máquina hasta otra. Para quitarla, selecciónala.",
     real: "El orden de los pasos: qué se hace después de qué.", codigo: 'add_edge("buscador", "caja")', con: ["entrada", "salida"] },
-  mensaje: { nombre: "Mensaje", que: "El caso de un cliente. Cada máquina le agrega un sello con su resultado.", sellos: ["tipo", "pedido", "repetido", "revision", "plata", "respuesta"],
+  mensaje: { nombre: "Mensaje", que: "El caso de un cliente. Cada máquina le agrega un sello con su resultado.", sellos: ["tipo", "pedido", "cupo", "repetido", "revision", "plata", "respuesta"],
     ojo: "Las máquinas no se comunican entre sí: solo conocen lo que lleva el mensaje.", uso: "Con la fábrica en marcha, selecciónalo para leer su contenido.",
     real: "El expediente de un caso, que pasa de un área a otra.", codigo: "class Ficha(TypedDict): …", con: ["clasificador", "redactor"] },
 };
@@ -130,7 +135,7 @@ function ver(tipo) {
     receta(x),
     (x.tiempo || x.salidas) && tabla([x.tiempo && ["Usa IA", x.ia ? "Sí (tanque celeste)" : "No"], x.tiempo && ["Tiempo", x.tiempo], x.gasto && ["Gasto", x.gasto], ...(tipo === "buscador" ? Object.values(CLASES).map((c) => [tr("Clase «{}»", tr(c.clase)), c.que]) : []), ...(x.salidas ?? []).map(([s, q]) => [tr("Salida «{}»", tr(s)), q]), info.aparece && ["Aparece en", info.aparece]]),
     nota("Cómo se usa", x.uso), nota("Importante", x.ojo, "ojo"), nota("En un negocio real", x.real),
-    h("div", { className: "nota" }, h("h4", { textContent: "En LangGraph" }), h("code", { textContent: x.codigo })),
+    h("div", { className: "nota" }, h("h4", { textContent: "En LangGraph" }), h("code", { textContent: nombresEnCodigo(x.codigo) })),
     h("div", { className: "nota" }, h("h4", { textContent: "Se usa con" }), h("div", { className: "enlaces" }, ...x.con.map((t) => h("button", { type: "button", onclick: () => ver(t) }, icono(t, 34), tr(COSAS[t].nombre))))),
     info.poner && h("button", { type: "button", className: "si poner", textContent: "Construir", onclick: () => tomar(tipo) }),
   ].filter(Boolean));

@@ -100,6 +100,15 @@ const DIBUJOS = {
     g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.moveTo(62, 32); g.lineTo(74, 32); g.lineTo(54, 54); g.lineTo(54, 74); g.lineTo(50, 72); g.lineTo(50, 50); g.fill();
     for (const [y, c] of [[24, "#8fd08a"], [72, "#ef8a5a"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(74, y - 6); g.lineTo(84, y); g.lineTo(74, y + 6); g.fill(); }
   },
+  // Un molinete: gira un brazo por cada mensaje que pasa.
+  limite(g, t, on) {
+    base(g, "#3f6c8c"); caja(g, 14, 14, 68, 68, "#2b4a60", 4); caja(g, 18, 22, 18, 54, "#8fa9ba", 3);
+    for (let i = 0; i < 3; i++) disco(g, 27, 32 + i * 13, 4, on && Math.floor(t * 5) % 3 < i ? "#37332f" : "#8fd08a");
+    g.save(); g.translate(48, 48); g.rotate(on ? t * 4 : .25);
+    for (let i = 0; i < 3; i++) { g.rotate(TAU / 3); caja(g, 0, -3.5, 25, 7, "#e6ddc8", 3); } g.restore();
+    disco(g, 48, 48, 8, "#2c2a27"); disco(g, 48, 48, 5, "#ffa024");
+    for (const [y, c] of [[24, "#8fd08a"], [72, "#ef8a5a"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(74, y - 6); g.lineTo(84, y); g.lineTo(74, y + 6); g.fill(); }
+  },
   // Recibe con `on`; destruye con `on` igual a "rompe".
   papelera(g, t, on) {
     base(g, "#59635f"); const rompe = on === "rompe";
@@ -146,7 +155,7 @@ function sobre(g, x, y, k = 1, color = "#f7f0df") {
   g.strokeStyle = "rgba(60,45,25,.75)"; g.lineWidth = 1.4; g.stroke();
   g.beginPath(); g.moveTo(-12, -8); g.lineTo(0, 2); g.lineTo(12, -8); g.stroke(); g.restore();
 }
-const COLOR = { pedido: "#7fa35f", stock: "#3f7fb5", envio: "#8560b8", historial: "#2f8f86", repetido: "#b5552f", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" };
+const COLOR = { pedido: "#7fa35f", stock: "#3f7fb5", envio: "#8560b8", historial: "#2f8f86", repetido: "#b5552f", cupo: "#b8372b", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" };
 // Cada máquina le pega un sello al sobre: eso es "el estado" que viaja.
 export function mensaje(g, x, y, f) {
   sobre(g, x, y, 1, f.tipo === "reclamo" ? "#ffc2a3" : f.tipo === "consulta" ? "#c3e2f8" : f.tipo === "basura" ? "#a9a392" : "#f7f0df");
@@ -155,6 +164,7 @@ export function mensaje(g, x, y, f) {
   if (f.stock) sellos.push([COLOR.stock, (a, b) => { g.beginPath(); for (const i of [-3, 0, 3]) { g.moveTo(a + i, b + 3.5); g.lineTo(a + i, b - i); } g.stroke(); }]);
   if (f.envio) sellos.push([COLOR.envio, (a, b) => { g.beginPath(); g.moveTo(a - 4, b); g.lineTo(a + 3.5, b); g.moveTo(a + .5, b - 3); g.lineTo(a + 3.5, b); g.lineTo(a + .5, b + 3); g.stroke(); }]);
   if (f.historial) sellos.push([COLOR.historial, (a, b) => { g.beginPath(); g.arc(a, b - 2, 1.8, 0, TAU); g.moveTo(a - 3.5, b + 4); g.quadraticCurveTo(a, b - 1.5, a + 3.5, b + 4); g.stroke(); }]);
+  if (f.excedido) sellos.push([COLOR.cupo, (a, b) => { g.beginPath(); g.moveTo(a - 3.5, b); g.lineTo(a + 3.5, b); g.stroke(); }]);
   if (f.repetido || f.ya_devuelto) sellos.push([COLOR.repetido, (a, b) => { g.strokeRect(a - 4, b - 4, 5, 5); g.strokeRect(a - 1, b - 1, 5, 5); }]);
   if (f.aprobado != null) sellos.push([f.aprobado ? "#4f9c38" : "#c1432e", (a, b) => { g.beginPath(); if (f.aprobado) { g.moveTo(a - 3, b); g.lineTo(a - 1, b + 3); g.lineTo(a + 4, b - 3); } else { g.moveTo(a - 3, b - 3); g.lineTo(a + 3, b + 3); g.moveTo(a + 3, b - 3); g.lineTo(a - 3, b + 3); } g.stroke(); }]);
   if (f.reembolsado) sellos.push(["#e0a21b", (a, b) => { g.beginPath(); g.moveTo(a, b - 4); g.lineTo(a, b + 4); g.stroke(); }]);
@@ -234,6 +244,7 @@ export function dato(g, cual) {
   if (cual === "envio") { g.moveTo(13, 20); g.lineTo(26, 20); g.moveTo(21, 14.5); g.lineTo(26.5, 20); g.lineTo(21, 25.5); }
   if (cual === "historial") { g.lineWidth = 2.4; g.arc(20, 16, 3.6, 0, TAU); g.moveTo(13, 27.5); g.quadraticCurveTo(20, 17.5, 27, 27.5); }
   if (cual === "repetido") { g.lineWidth = 2.4; g.rect(12.5, 12.5, 10, 10); g.rect(17.5, 17.5, 10, 10); }
+  if (cual === "cupo") { g.lineWidth = 4; g.moveTo(14, 20); g.lineTo(26, 20); }
   if (cual === "revision") { g.moveTo(13.5, 20.5); g.lineTo(18, 25); g.lineTo(26.5, 15.5); }
   if (cual === "plata") { g.lineWidth = 2.4; g.moveTo(24, 16); g.bezierCurveTo(22, 13.5, 16, 14, 16, 17); g.bezierCurveTo(16, 20.5, 24, 19.5, 24, 23); g.bezierCurveTo(24, 26, 18, 26.5, 16, 24); g.moveTo(20, 11.5); g.lineTo(20, 28.5); }
   if (cual === "respuesta") { g.lineWidth = 2.4; g.moveTo(14, 15.5); g.lineTo(26, 15.5); g.moveTo(14, 20); g.lineTo(26, 20); g.moveTo(14, 24.5); g.lineTo(21, 24.5); }

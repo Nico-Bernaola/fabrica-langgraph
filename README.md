@@ -80,6 +80,14 @@ Abajo están pausa, play, ×2, ×3 y ×4. La barra espaciadora pausa y continúa
 
 El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o al volver al menú. Los mensajes que escribes de a uno comparten el registro.
 
+## Límite de mensajes
+
+Reconocer un mensaje basura ya cuesta una llamada a la IA, y uno bien escrito puede pasar por cliente. El **Límite** frena a quien escribe de más antes de gastar nada: deja pasar unos pocos mensajes por persona y por día, y los demás salen por «excedido».
+
+Va justo después de la Entrada. Conectá «excedido» a una Papelera. Al seleccionarlo elegís cuántos mensajes permite: 1, 3, 5 o 10. Los mensajes que escribís vos cuentan como una sola persona; para volver a empezar, usá «Empezar otro día».
+
+La cuenta la lleva [`limits`](https://limits.readthedocs.org), una librería muy usada para esto.
+
 ## Mensajes basura
 
 El Clasificador puede separar la publicidad, las estafas y el texto sin sentido. Conecta su salida «basura» a una **Papelera**: los aparta sin contestar y sin gastar tokens en una respuesta. Sin esa cinta, siguen como consulta. Están en el modo libre y en el sandbox.

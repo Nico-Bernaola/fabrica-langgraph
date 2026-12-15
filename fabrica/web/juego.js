@@ -2,6 +2,7 @@ import { T, cartel, cintaBase, dato, en, flechas, globo, maquina as pintarMaquin
 import { abrirEnciclopedia, cartel as mostrarCartel, CLASES, cosa, h, icono, iconoDato, mirando, pintarEstado, prepararEnciclopedia, receta, sinCartel } from "/web/enciclopedia.js";
 import { IDIOMAS, lugarNumeros, nombresEnCodigo, ponerIdioma, tr } from "/web/idioma.js";
 import { ponerVolumen, sonar } from "/web/sonido.js";
+import { hacerArrastrables } from "/web/ventanas.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,12 +20,13 @@ const TIPOS = {
   persona: { nombre: "Persona", puertos: ["si", "no"], min: .3 },
   filtro: { nombre: "Filtro", puertos: ["nuevo", "repetido"], min: .5 },
   papelera: { nombre: "Papelera", puertos: [], min: .9 },
+  limite: { nombre: "Límite", puertos: ["pasa", "excedido"], min: .3 },
 };
 // El Clasificador muestra una flecha de color por cada salida que tiene.
 const dibujo = (tipo) => (tipo === "clasificador" && TIPOS[tipo].puertos.length === 3 ? "clasificador3" : tipo), dibujarMaquina = (g, tipo, ...resto) => pintarMaquina(g, dibujo(tipo), ...resto);
-const PUERTO = { consulta: "consulta", reclamo: "reclamo", basura: "basura", si: "sí", no: "no", nuevo: "nuevo", repetido: "repetido" };
+const PUERTO = { consulta: "consulta", reclamo: "reclamo", basura: "basura", si: "sí", no: "no", nuevo: "nuevo", repetido: "repetido", pasa: "pasa", excedido: "excedido" };
 const nombre = (tipo) => tr(TIPOS[tipo].nombre), nombreDe = (m) => (m.tipo === "buscador" ? `${nombre(m.tipo)}: ${tr(cosa(m).clase)}` : nombre(m.tipo)), plata = (n) => "$" + n.toLocaleString(lugarNumeros());
-const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona", "filtro", "papelera"];
+const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona", "filtro", "papelera", "limite"];
 const C = (cliente, texto) => ({ cliente, texto, es: "consulta" }), R = (cliente, texto, trampa) => ({ cliente, texto, es: "reclamo", trampa }), B = (cliente, texto) => ({ cliente, texto, es: "basura" });
 // Lo que encontró cada clase de Buscador, en corto (flota sobre la máquina) y completo (en la ficha).
 const HALLAZGO = {
@@ -89,13 +91,14 @@ let globos = {}; // lo último que dijo un cliente (entrada) y lo último que re
 const claseValida = (c) => (Object.hasOwn(CLASES, c ?? "") ? c : "pedidos"); // las partidas viejas no la tienen
 // Lo que el dueño cuenta de su tienda. Es uno solo para toda la fábrica; cada Redactor puede recibirlo o no.
 const NEGOCIO = "Abrimos de lunes a sábado, de 9 a 20.\nEnviamos a todo el país. Tarda de 3 a 5 días.\nPuedes pagar con tarjeta o transferencia.\nTenemos mochilas negras y azules.";
+const CUPO = 3, cupoDe = (m) => m.cupo ?? CUPO; // mensajes por persona y por día; el mismo valor que en maquinas.py
 const negocio = () => opciones.negocio || tr(NEGOCIO), aCiegas = (m) => m.tipo === "redactor" && m.informado === false;
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);
 const cintaDe = (id, puerto) => cintas.find((c) => c.desde === id && c.puerto === puerto);
 
 function guardar() {
-  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado }) => ({ id, tipo, x, y, clase, informado })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados, papelera }));
+  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado, cupo }) => ({ id, tipo, x, y, clase, informado, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados, papelera }));
 }
 function cargar() {
   try {
@@ -162,7 +165,7 @@ function rutear() {
 }
 // Deshacer y rehacer guardan una foto de la fábrica por cada cambio.
 let hechos = [], deshechos = [], foto = "";
-const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado }) => ({ id, tipo, x, y, clase, informado })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
+const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado, cupo }) => ({ id, tipo, x, y, clase, informado, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
 function cambio() { rutear(); const ahora = retrato(); if (ahora !== foto) { hechos.push(foto); deshechos = []; foto = ahora; } guardar(); actualizar(); }
 function deshacer(rehacer = false) {
   const [de, a] = rehacer ? [deshechos, hechos] : [hechos, deshechos];
@@ -223,7 +226,7 @@ function arrancar(rescate) {
   elegir(null); herramienta = conectando = null; pausa = false; $("resultado").hidden = true;
   globos = {}; for (const m of maquinas) m.dentro = null;
   for (const c of cintas) c.lleva = [];
-  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, informado }) => ({ id, tipo, clase, informado })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
+  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, informado, cupo }) => ({ id, tipo, clase, informado, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
   corrida = { control, plano, porSalir: mensajes.map(armar), todos: [], reloj: 9, fin: 0 };
   corrida.total = mensajes.length; actualizar();
 }
@@ -273,7 +276,7 @@ function avanzar(dt) {
         const { cambios } = m.resultados.shift(), { puerto, tokens, ...datos } = cambios;
         if (datos.reembolsado && m.ficha.respuesta) m.avisoTemprano = true;
         Object.assign(m.ficha, datos); m.tokens += tokens ?? 0; m.puerto = puerto; m.procesado = true;
-        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr("Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita", papelera: "A la papelera" }[q.tipo];
+        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr("Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita", papelera: "A la papelera", limite: datos.excedido ? "excedido" : "pasa" }[q.tipo];
         if (datos.reembolsado && !c.muestra) devoluciones.unshift({ ...m.ficha.pedido, ticket: m.ficha.ticket, cliente: m.cliente });
         if (!corrida.muestra) { flotar({ x: cx, y: cy, texto: t, color: "#f3e9d8", t: 0 }); sonar(datos.reembolsado ? "caja" : "maquina"); actualizar(); }
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
@@ -291,9 +294,9 @@ function cerrar() {
   const todos = corrida.todos, mal = todos.filter((m) => m.problema), n = actual(); corrida = null;
   const caja = $("resultado");
   if (n.libre) {
-    const m = todos[0], copias = todos.filter((x) => copia(x.ficha)).length, dudas = todos.filter((x) => x.ficha.pendiente).length, rotos = todos.filter((x) => x.ficha.descartado).length, flojos = todos.filter((x) => x.problema || !(x.ficha.respuesta || x.ficha.descartado));
+    const m = todos[0], copias = todos.filter((x) => copia(x.ficha)).length, frenados = todos.filter((x) => x.ficha.excedido).length, dudas = todos.filter((x) => x.ficha.pendiente).length, rotos = todos.filter((x) => x.ficha.descartado).length, flojos = todos.filter((x) => x.problema || !(x.ficha.respuesta || x.ficha.descartado));
     if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? tr("{} de {} quedaron sin respuesta", flojos.length, todos.length) : rotos ? tr("Respondidos: {}. En la papelera: {}.", todos.length - rotos, rotos) : tr("Los {} recibieron respuesta", todos.length) }),
-      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) + (copias ? ` ${tr("Repetidos detectados: {}.", copias)}` : "") + (dudas ? ` ${tr("Pendientes de responder: {}.", dudas)}` : "") }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
+      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) + (copias ? ` ${tr("Repetidos detectados: {}.", copias)}` : "") + (frenados ? ` ${tr("Superaron el límite: {}.", frenados)}` : "") + (dudas ? ` ${tr("Pendientes de responder: {}.", dudas)}` : "") }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
     else caja.replaceChildren(h("h2", { textContent: m.problema ? "El mensaje se detuvo" : rotos ? "El mensaje quedó en la papelera" : "Respuesta al cliente" }), charlas(todos), boton("Continuar", () => (caja.hidden = true)));
   } else if (mal.length) {
     caja.replaceChildren(h("h2", { textContent: tr("{} de {} con errores", mal.length, todos.length) }), charlas(mal), boton("Corregir la fábrica", () => (caja.hidden = true)));
@@ -316,6 +319,7 @@ const charlas = (ms) => h("ul", { className: "charlas" }, ...ms.map((m) => h("li
   caso(m), h("small", { textContent: "El cliente dice" }), h("p", { textContent: m.texto }),
   m.ficha.respuesta && h("small", { textContent: m.entregado ? "Respuesta recibida" : "Respuesta escrita, sin entregar" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
   m.ficha.pendiente && h("p", { className: "pendiente", textContent: faltaBuscar(m.ficha) ? "Pendiente: ningún Buscador consultó ese pedido" : "Pendiente: falta un dato para contestar" }),
+  m.ficha.excedido && h("p", { className: "pendiente", textContent: "Superó el límite de mensajes por persona." }),
   m.ficha.descartado && h("p", { className: "suave", textContent: "A la papelera. No se envió ninguna respuesta." }),
   (m.problema || !(m.ficha.respuesta || m.ficha.descartado)) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor escribió una respuesta" }))));
 const boton = (texto, accion, clase = "") => h("div", { className: "fila" }, h("button", { type: "button", textContent: texto, onclick: accion, className: clase }));
@@ -335,7 +339,7 @@ function pista() {
 }
 // Lo que importa primero: quién escribe, qué dijo y qué se le contestó. Después, solo los datos que ya tiene.
 function ficha(f) {
-  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Pendiente", !f.pendiente ? null : faltaBuscar(f) ? "Ningún Buscador consultó ese pedido" : "El equipo debe responderle"], ["Información del negocio", f.informado == null ? null : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Recuperado", f.rescatado ? "Lo sacaste de la papelera" : null], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
+  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Pendiente", !f.pendiente ? null : faltaBuscar(f) ? "Ningún Buscador consultó ese pedido" : "El equipo debe responderle"], ["Información del negocio", f.informado == null ? null : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Recuperado", f.rescatado ? "Lo sacaste de la papelera" : null], ["Límite", f.excedido == null ? null : f.excedido ? "Superó el límite de mensajes por persona." : "Dentro del límite"], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
   const fila = (k, v, clase = "") => h("div", { className: clase }, h("dt", { textContent: k }), h("dd", { textContent: v }));
   return h("div", {}, caso({ cliente: f.cliente, ficha: f }), h("dl", { className: "ficha" }, fila("El cliente dice", f.mensaje), fila("Respuesta", f.respuesta || (f.descartado ? "A la papelera. No se envió ninguna respuesta." : "Todavía no tiene respuesta"), f.respuesta ? "respuesta" : "falta"), ...datos.filter(([, v]) => v).map(([k, v]) => fila(k, v))));
 }
@@ -375,6 +379,14 @@ function pintarClases(m) {
     b.setAttribute("aria-pressed", m.clase === id); return b;
   }));
 }
+// El Límite: acá se elige cuántos mensajes deja pasar de cada persona.
+function pintarCupo(m) {
+  const v = $("v-cupo"); v.hidden = m.tipo !== "limite"; if (v.hidden) return;
+  v.replaceChildren(h("h4", { textContent: "Mensajes por persona, por día" }),
+    h("div", { className: "cupos", role: "group", ariaLabel: tr("Mensajes por persona, por día") }, ...[1, 3, 5, 10].map((n) => h("button", { type: "button", textContent: String(n), ariaPressed: String(cupoDe(m) === n), disabled: !!corrida, onclick: () => { m.cupo = n; cambio(); vigilar(); v.querySelector("[aria-pressed=true]").focus(); } }))),
+    h("p", { className: "suave", textContent: "Los mensajes que escribes son del mismo día. Cada tanda al azar empieza un día nuevo." }),
+    h("div", { className: "fila" }, h("button", { type: "button", textContent: "Empezar otro día", disabled: !!corrida, onclick: () => { empezarDia(); sonar("boton"); vigilar(); v.querySelector("[aria-pressed=true]").focus(); } })));
+}
 // El Redactor: acá se le da, o no, la información del negocio.
 function pintarNegocio(m) {
   const v = $("v-negocio"); v.hidden = m.tipo !== "redactor"; if (v.hidden) return;
@@ -412,7 +424,7 @@ function pintarMensajes(m) {
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
 function vigilar() {
   const m = abierta; if (!m) return;
-  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.informado, devoluciones.length, papelera.map((x) => x.ticket), dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
+  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.informado, m.cupo, devoluciones.length, papelera.map((x) => x.ticket), dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
   if (nueva !== huella) {
     huella = nueva; pintarEstado($("v-estado"), estado);
     const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombreDe(v)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
@@ -421,7 +433,7 @@ function vigilar() {
       m.id !== "entrada" && h("div", {}, h("dt", { textContent: "Recibe de" }), h("dd", {}, ...(vienen.length ? vienen.map((c) => vecino(c.desde)) : [falta()]))),
       ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Envía a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
     ].filter(Boolean));
-    pintarMensajes(m); pintarClases(m); pintarNegocio(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Procesando" }), ficha(m.dentro.ficha));
+    pintarMensajes(m); pintarClases(m); pintarCupo(m); pintarNegocio(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Procesando" }), ficha(m.dentro.ficha));
     $("v-quitar").hidden = !!corrida || !TIPOS[m.tipo].min; pintada = 0;
   }
   const rompe = m.tipo === "papelera" && performance.now() < rompiendo, mueve = trabaja || rompe;
@@ -816,6 +828,7 @@ prepararEnciclopedia((tipo) => {
   const desde = NIVELES.findIndex((n) => n.maquinas.includes(tipo));
   return { aparece: desde >= 0 && (NIVELES[desde].libre ? tr("Modo libre") : tr("Nivel {}", desde + 1)), poner: modo !== "menu" && !corrida && actual().maquinas.includes(tipo) && (() => tomar(tipo)), bloqueada: modo !== "menu" && desde >= 0 && !actual().maquinas.includes(tipo), enMenu: modo === "menu" };
 });
+hacerArrastrables(document.querySelectorAll(".panel, dialog"));
 for (const d of [$("ventana"), $("enciclopedia")]) { d.onclick = (e) => { if (e.target === d || e.target.closest(".cerrar")) d.close(); }; }
 $("ventana").onclose = () => { abierta = null; if (elegida?.tipo) elegir(null); };
 $("v-quitar").onclick = () => borrarElegida();
@@ -823,10 +836,11 @@ $("v-mas").onclick = () => { const t = abierta.tipo; $("ventana").close(); abrir
 addEventListener("click", (e) => { if (e.target.closest?.("button")) sonar("boton"); });
 
 /* ---------- Ajustes ---------- */
-const opciones = { barra: [...TODAS, null, null], volumen: 40, velocidad: 1, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
+const BARRA = Array.from({ length: 9 }, (_, i) => TODAS[i] ?? null);
+const opciones = { barra: BARRA, volumen: 40, velocidad: 1, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
 try { Object.assign(opciones, JSON.parse(localStorage.getItem("fabrica-ajustes")?.replace(/"trituradora(\d*)"/g, '"papelera$1"') ?? null)); } catch { /* se usan los de fábrica */ }
 for (const t of TODAS) if (!opciones.barra.includes(t) && opciones.barra.includes(null)) opciones.barra[opciones.barra.indexOf(null)] = t; // máquinas nuevas
-if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...TODAS, null, null];
+if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...BARRA];
 if (opciones.grande) opciones.tamano = 1.18; delete opciones.grande; // así se guardaba antes
 if (![...$("tamano").options].some((o) => Number(o.value) === opciones.tamano)) opciones.tamano = 1;
 if (!IDIOMAS.includes(opciones.idioma)) opciones.idioma = "es";

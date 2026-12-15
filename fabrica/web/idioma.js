@@ -2,8 +2,8 @@
 // tr("Nivel {}", 2) busca el texto y reemplaza cada {}. Lo que no está queda en español.
 const EN = {
   // Máquinas y salidas
-  "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Papelera": "Trash bin", "Cinta": "Belt", "Mensaje": "Message",
-  "consulta": "question", "reclamo": "claim", "basura": "junk", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated",
+  "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Papelera": "Trash bin", "Límite": "Limiter", "Cinta": "Belt", "Mensaje": "Message",
+  "consulta": "question", "reclamo": "claim", "basura": "junk", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated", "pasa": "pass", "excedido": "over limit",
 
   // Mensajes de clientes
   "¿A qué hora abren los sábados?": "What time do you open on Saturdays?",
@@ -116,7 +116,13 @@ const EN = {
   "Reclamo es solo cuando piden dinero: preguntar por un pedido es una consulta. Conecta «consulta» y «reclamo», o los mensajes se pierden. «Basura» es opcional: sin cinta, esos mensajes siguen como consulta.": "Claim only means they want money back: asking about an order is a question. Connect “question” and “claim”, or messages get lost. “Junk” is optional: with no belt, those messages go on as questions.",
   "La recepción que deriva cada caso al área correcta.": "Whoever answers and redirects: “sales this way, claims that way”.", 'add_conditional_edges("clasificador", …)': 'add_conditional_edges("sorter", …)',
   "Guarda los mensajes basura hasta que decidas: recuperarlos o destruirlos.": "Keeps junk messages until you decide: recover them or destroy them.", "0,9 s": "0.9 s", "publicidad, estafas o texto sin sentido": "ads, scams or gibberish",
-  "Conéctala a la salida «basura» del Clasificador. Selecciónala para revisar cada mensaje.": "Connect it to the Sorter's “junk” output. Click it to review each message.",
+  "Conéctala a la salida «basura» del Clasificador o a «excedido» del Límite. Selecciónala para revisar cada mensaje.": "Connect it to the Sorter's “junk” output or the Limiter's “over limit” one. Click it to review each message.",
+  "Deja pasar solo unos pocos mensajes por persona cada día.": "Lets only a few messages per person through each day.", "Si superó el límite": "Over the limit or not", "0,3 s": "0.3 s", "todavía le quedan mensajes": "they still have messages left", "ya usó todos los del día": "they used up today's messages",
+  "Colócalo justo después de la Entrada, antes de cualquier IA. Conecta «excedido» a una Papelera. Selecciónalo para elegir cuántos mensajes permite.": "Put it right after the Entrance, before any AI. Connect “over limit” to a Trash bin. Click it to choose how many messages it allows.",
+  "Cuenta mensajes, no los lee: así frena a quien escribe de más sin gastar tokens. Con un límite muy bajo, también frena a clientes reales.": "It counts messages, it doesn't read them: that's how it stops people who write too much without spending tokens. Set it too low and it stops real customers too.",
+  "El límite de uso que tiene cualquier servicio en internet, por número de teléfono o por cuenta.": "The rate limit every online service has, per phone number or per account.",
+  "Mensajes por persona, por día": "Messages per person, per day", "Los mensajes que escribes son del mismo día. Cada tanda al azar empieza un día nuevo.": "The messages you type belong to the same day. Each random batch starts a new one.", "Empezar otro día": "Start a new day",
+  "Superó el límite de mensajes por persona.": "Over the limit of messages per person.", "Dentro del límite": "Within the limit", "Superaron el límite: {}.": "Over the limit: {}.",
   "Mientras un mensaje está aquí, nadie le responde. Guarda los últimos 50. El número naranja indica cuántos faltan revisar.": "While a message sits here, nobody replies to it. It keeps the latest 50. The orange number shows how many are left to review.", "La carpeta de correo no deseado.": "The spam folder.",
   "A la papelera": "Binned", "A la papelera. No se envió ninguna respuesta.": "In the trash bin. No reply was sent.", "El mensaje quedó en la papelera": "The message is in the trash bin", "Respondidos: {}. En la papelera: {}.": "Answered: {}. In the trash bin: {}.",
   "Por revisar": "To review", "{} por revisar": "{} to review", "La papelera está vacía.": "The trash bin is empty.", "Recuperar": "Recover", "Destruir": "Destroy", "Destruir los {}": "Destroy all {}", "Recuperado": "Recovered", "Lo sacaste de la papelera": "You took it out of the trash bin",
@@ -178,7 +184,7 @@ const EN = {
   "Esta computadora no tiene un llavero cifrado. No se guardó la clave": "This computer has no encrypted keychain, so it won't be saved", "El llavero no respondió. Comprueba que esté desbloqueado": "The keychain didn't respond. Check that it's unlocked",
 };
 // Los nombres que aparecen en el panel de código.
-const CODIGO = { redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", filtro: "filter", papelera: "trash_bin", basura: "junk", nuevo: "new", repetido: "repeated", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
+const CODIGO = { limite: "limiter", limitador: "rate_limiter", cliente: "customer", pasa: "pass", excedido: "over_limit", redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", filtro: "filter", papelera: "trash_bin", basura: "junk", nuevo: "new", repetido: "repeated", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
 
 export const IDIOMAS = ["es", "en"];
 let idioma = "es";

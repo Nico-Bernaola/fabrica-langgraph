@@ -39,6 +39,7 @@ No hay paso de compilación para el frontend. Los cambios en `fabrica/web/` se v
 | `fabrica/web/enciclopedia.js` | Textos de cada máquina, carteles y ventana de la E |
 | `fabrica/web/idioma.js` | Las traducciones al inglés y `tr()` |
 | `fabrica/web/arte.js` | Todo el dibujo en canvas. No hay imágenes |
+| `fabrica/web/ventanas.js` | Arrastrar las ventanas y los paneles |
 | `fabrica/web/sonido.js` | Efectos sintetizados. No hay archivos de audio |
 
 ## Cómo funciona
@@ -126,6 +127,12 @@ Los separa el Clasificador, porque ya lee cada mensaje: otra máquina con IA ser
 Recuperar manda el mensaje otra vez desde la Entrada, con el mismo ticket y `rescatado`. Con esa marca el Clasificador no puede elegir `basura`: si no, la IA contradiría a la persona y el mensaje daría vueltas. No se usó `interrupt()` porque el caso tendría que seguir desde el principio, no desde la Papelera, y se perdería al reiniciar el servidor.
 
 La máquina se llamó `trituradora` un rato. `cargar()` traduce ese nombre en las partidas guardadas.
+
+### Límite de mensajes
+
+`limite()` corta el gasto por abuso: es código común y va antes de la primera IA. El Clasificador no sirve para eso, porque reconocer basura ya cuesta una llamada y un mensaje bien escrito pasa igual.
+
+La cuenta la lleva la librería `limits` y no código propio: **si algo ya está resuelto por una librería estándar, se usa esa; fue un pedido de quien lo encargó.** La cuenta es por `dia`, por máquina y por cliente, vive en memoria y se renueva con `empezarDia()`. Lo recuperado de la Papelera pasa sin contar. El valor inicial (`CUPO`) está dos veces: en `maquinas.py` y en `juego.js`.
 
 ### Reclamos repetidos
 
@@ -216,4 +223,6 @@ Nada de esto está empezado:
 - Más niveles: ciclos, varios agentes, memoria entre conversaciones y reintentos.
 - Comprobar de quién es el pedido. Hoy alcanza con un número válido para ver sus datos y cobrar la devolución. Se dejó así a propósito, porque todo es inventado y local. Es obligatorio antes de usar pedidos, dinero o clientes reales: se comprueba con código, no en el prompt, y la identidad viene del canal (sesión, número de WhatsApp), nunca de lo que dice el mensaje.
 - Bloquear a quien manda basura: al destruir un mensaje en la Papelera, una persona puede marcar a quien lo envió, y a la tercera marca se lo frena en la Entrada, antes de gastar IA. Se dejó para un servicio real: acá los clientes son inventados y quien juega se bloquearía solo. Las marcas las pone siempre una persona, nunca la IA; vencen (por ejemplo, a los 30 días), el bloqueo se puede deshacer y la identidad viene del canal.
+- Un tope de gasto por día para toda la fábrica. El Límite frena a una persona, no a muchas a la vez ni a quien cambia de número. Mientras tanto, el freno es el límite de gasto en la cuenta del proveedor.
+- Un nivel con un troll, para enseñar el Límite.
 - Para ofrecerlo como servicio haría falta otro diseño: usuarios, claves por cliente, límites de gasto, una base de datos para los casos en espera y monitoreo. El servidor actual no es el punto de partida para publicar.

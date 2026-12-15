@@ -26,7 +26,7 @@ import claves
 import compresor
 import entrada_openrouter
 from claves import Conexion, FaltaClave
-from fabrica.maquinas import TIPOS, construir
+from fabrica.maquinas import CUPO, TIPOS, construir
 from modelo import probar
 from proveedores import PROVEEDORES, duenio_de, es_local, url_valida
 
@@ -95,8 +95,9 @@ Id = Field(pattern=r"^[a-z]+[0-9]{0,4}$")
 
 class Maquina(BaseModel):
     id: str = Id
-    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor", "filtro", "papelera"]
+    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor", "filtro", "papelera", "limite"]
     clase: Literal["pedidos", "stock", "envios", "clientes"] = "pedidos"  # solo la usa el Buscador
+    cupo: int = Field(CUPO, ge=1, le=100)  # solo lo usa el Límite: mensajes por persona y por día
     informado: bool = True  # solo lo usa el Redactor: si recibe la información del negocio
 
 
@@ -194,10 +195,11 @@ def enviar(envio: Envio):
     hilo = uuid.uuid4().hex
     try:
         grafo = construir(maquinas, cintas, envio.simulado, {m.id: m.clase for m in envio.maquinas}, memoria_de(envio.dia or hilo),
-                          {m.id for m in envio.maquinas if m.tipo == "redactor" and not m.informado})
+                          {m.id for m in envio.maquinas if m.tipo == "redactor" and not m.informado},
+                          {m.id: m.cupo for m in envio.maquinas})
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
-    return transmitir(grafo, {"ticket": envio.ticket or hilo, "cliente": envio.cliente, "mensaje": envio.mensaje, "rescatado": envio.rescatado, "idioma": envio.idioma, "negocio": envio.negocio.strip(), "tokens": 0}, hilo)
+    return transmitir(grafo, {"ticket": envio.ticket or hilo, "dia": envio.dia or hilo, "cliente": envio.cliente, "mensaje": envio.mensaje, "rescatado": envio.rescatado, "idioma": envio.idioma, "negocio": envio.negocio.strip(), "tokens": 0}, hilo)
 
 
 @app.post("/api/decidir")
