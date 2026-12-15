@@ -66,11 +66,17 @@ Los modelos que razonan gastan el tope de tokens pensando y contestan vacío. Po
 
 Los modelos recomendados envejecen: revisarlos en la página de cada proveedor.
 
+### IA real: aviso y condiciones
+
+Todo camino a la IA real pasa por `pedirIA()` en `juego.js`: muestra las condiciones una vez (`CONDICIONES` es su versión: subirla si cambian), y si falta la conexión abre Ajustes y sigue solo al cerrarlo. El sandbox empieza siempre con IA simulada (`iaSandbox`), y al pasar a la real manda un mensaje por vez, para no gastar sin querer.
+
+**Quien hizo el juego no recibe claves de nadie, nunca: fue un pedido de quien lo encargó.** Cada persona corre el juego en su computadora, y la clave queda en el llavero de su sistema. No agregar ningún servidor propio por el que pasen claves. Las condiciones son un aviso en lenguaje simple, no las revisó un abogado.
+
 ### Iniciar sesión en OpenRouter
 
 `POST /api/clave/entrar` da la dirección a la que va el navegador, y OpenRouter lo devuelve a `GET /conectar` con un código de un solo uso. El servidor lo cambia por la clave, la guarda en el llavero y vuelve al menú con `/?conexion=` y una palabra, nunca con datos. El `state` y el verificador viven solo en memoria, sirven una vez y vencen a los 10 minutos: no quitarlos, evitan que otra página conecte el juego a una cuenta ajena.
 
-Si algún día se publica el juego, este es el camino: cada visitante paga lo suyo. Ahí la clave debería guardarse cifrada en el servidor, por usuario.
+Si algún día se publica el juego, este es el camino: cada visitante paga lo suyo. Para cumplir la regla de no recibir claves, el navegador tendría que hacer el intercambio y hablar directo con OpenRouter, sin que la clave pase por un servidor propio.
 
 ### Idiomas
 

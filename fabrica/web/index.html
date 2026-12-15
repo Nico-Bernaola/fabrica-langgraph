@@ -12,6 +12,7 @@
   <button id="ir-menu" type="button">Menú</button>
   <nav id="niveles" aria-label="Niveles"></nav>
   <p id="objetivo" role="status"></p>
+  <div id="tipo-ia" role="group" aria-label="Tipo de IA" hidden><button type="button" data-real="">IA simulada</button><button type="button" data-real="1">IA real</button></div>
   <div class="medidor"><b id="entregados">0/0</b><span>resueltos</span></div>
   <div class="medidor"><b id="costo">0</b><span>tokens de IA por cliente</span></div>
 </header>
@@ -48,7 +49,7 @@
     <p>Construye con máquinas y cintas un asistente que atienda a los clientes.</p>
     <button type="button" id="jugar"><b>Jugar</b><span></span></button>
     <button type="button" id="jugar-sin-ia"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
-    <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. IA simulada, sin costo.</span></button>
+    <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. Con IA simulada o la tuya.</span></button>
     <button type="button" class="abrir-enciclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
     <button type="button" id="abrir-ajustes"><b>Ajustes</b><span>Sonido, pantalla y tu IA.</span></button>
   </div>
@@ -126,6 +127,7 @@
     </form>
     <div class="fila"><button type="button" id="clave-mover" hidden>Pasarla al llavero cifrado</button><button type="button" id="clave-borrar" hidden>Borrar la clave</button></div>
     <p id="clave-aviso" role="alert" hidden></p>
+    <div class="fila"><button type="button" id="ver-condiciones">Costos y condiciones de la IA real</button></div>
     <details><summary>Seguridad de la clave</summary>
       <ul>
         <li>Se guarda cifrada en el llavero de tu sistema, no en el navegador ni en la carpeta del juego.</li>
@@ -139,6 +141,18 @@
     <h3>Progreso</h3>
     <div class="fila"><button type="button" id="borrar-progreso">Borrar niveles y sandbox</button></div>
   </section>
+</dialog>
+<dialog id="condiciones" aria-labelledby="titulo-condiciones">
+  <h2 id="titulo-condiciones">Antes de usar IA real</h2>
+  <dl>
+    <div><dt>Puede costar dinero</dt><dd>Cada mensaje gasta tokens de tu cuenta. Te cobra tu proveedor de IA, no el juego. Ponle un límite de gasto a tu cuenta.</dd></div>
+    <div><dt>Los mensajes salen de tu computadora</dt><dd>Tu proveedor recibe lo que escribes y la información del negocio. No pongas datos personales ni contraseñas.</dd></div>
+    <div><dt>La IA se equivoca</dt><dd>Puede inventar datos o clasificar mal. Esto es un juego: no lo uses para atender a clientes reales.</dd></div>
+    <div><dt>Tu clave es solo tuya</dt><dd>Queda en esta computadora y solo viaja a tu proveedor. Quien hizo el juego nunca la recibe.</dd></div>
+    <div><dt>Condiciones</dt><dd>Usas tu propia cuenta y eres responsable de su uso, sus gastos y lo que hagas con las respuestas. El juego se ofrece tal como está, sin garantías. Hasta donde lo permita la ley, quien lo hizo no se hace responsable de gastos, pérdidas o daños por usarlo. <span id="condiciones-proveedor"></span></dd></div>
+  </dl>
+  <p id="condiciones-estado" role="status"></p>
+  <div class="fila"><button type="button" id="condiciones-no">Cancelar</button><button type="button" id="condiciones-si" class="si"></button></div>
 </dialog>
 <script type="module" src="/web/juego.js"></script>
 </body>

@@ -163,7 +163,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 #v-clases [aria-pressed=true] { background: var(--naranja); color: var(--tinta); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; } #v-clases [aria-pressed=true]:disabled { opacity: 1; }
 
 /* Controles de tiempo */
-#tiempo { display: flex; gap: 2px; } #tiempo button { min-width: 42px; padding: 0 6px; display: grid; place-items: center; } #tiempo [aria-pressed=true] { background: var(--naranja); color: var(--tinta); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; }
+#tiempo { display: flex; gap: 2px; } #tiempo button { min-width: 42px; padding: 0 6px; display: grid; place-items: center; } #tiempo [aria-pressed=true], #tipo-ia [aria-pressed=true] { background: var(--naranja); color: var(--tinta); box-shadow: inset 0 2px #ffcb84, inset 0 -3px #b8690a; }
 #tiempo i { display: block; width: 14px; height: 16px; background: currentColor; } #tiempo .play { clip-path: polygon(0 0, 100% 50%, 0 100%); } #tiempo .pausa { clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%); }
 #en-pausa { zoom: var(--z, 1); position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 16px; border-radius: 3px; background: var(--naranja); color: var(--tinta); font-weight: 800; pointer-events: none; }
 @media (max-width: 480px) { #tiempo button { min-width: 38px; } }
@@ -172,3 +172,9 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 #v-negocio textarea { width: 100%; min-height: 118px; resize: vertical; font: inherit; color: inherit; background: var(--hueco); border: 2px solid #55504a; border-radius: 3px; padding: 8px 10px; } #v-negocio textarea:disabled { opacity: .55; }
 #v-negocio .suave { margin-top: 6px; }
 .charlas p.pendiente { color: var(--naranja); font-weight: 700; margin-top: 6px; }
+
+/* IA simulada o real */
+#tipo-ia { display: flex; gap: 2px; flex: none; } #tipo-ia button { padding: 0 12px; } #tipo-ia [aria-pressed=true]:disabled { opacity: 1; }
+#condiciones dl { margin: 14px 0; display: grid; gap: 12px; } #condiciones dt { font-weight: 800; } #condiciones dd { margin: 0; color: var(--suave); }
+#condiciones-estado { padding: 8px 12px; background: var(--hueco); border-radius: 3px; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .medidor[hidden] + .medidor { margin-left: auto; } }

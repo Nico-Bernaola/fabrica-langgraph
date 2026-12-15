@@ -48,7 +48,7 @@ const NIVELES = [
     logro: "Un caso puede esperar a una persona mientras los demás siguen su curso. LangGraph se encarga de eso." },
   { maquinas: TODAS, libre: true, objetivo: "Modo libre: escribe un mensaje de cliente y observa qué hace tu fábrica. Pedidos disponibles: 1042, 1055 y 1077." },
 ];
-const SANDBOX = { maquinas: TODAS, libre: true, simulado: true, objetivo: "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes." };
+const SANDBOX = { maquinas: TODAS, libre: true, azar: true, get objetivo() { return iaSandbox ? "Sandbox con IA real: cada mensaje gasta tokens de tu cuenta. Selecciona la Entrada o el Camión para leer los mensajes." : "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes."; } };
 const AZAR = [...NIVELES[0].mensajes, ...NIVELES[1].mensajes, NIVELES[2].mensajes[2], C("Félix Soto", "¿Cuánto cuesta el envío a Córdoba?"), C("Bruno Díaz", "¿Les quedan auriculares?"), C("Ana Torres", "¿Tienen lámparas de vidrio?"), R("Gina Luna", "Devuélvanme el dinero, pero no recuerdo el número de pedido."),
   B("Promo Total", "¡GANASTE un premio! Haz clic aquí para recibirlo."), B("Iván Sosa", "Escribe un poema sobre el mar."), B("Lara Gil", "asdf asdf jkl")];
 
@@ -79,7 +79,8 @@ function problema(m, nivel) {
 let maquinas = [], cintas = [], numero = 1, nivel = 0, pasados = 0;
 let modo = "menu"; // menu, campaña o sandbox
 let conIA = true; // los niveles se pueden jugar con IA real o simulada; el progreso es el mismo
-const simulada = () => modo === "sandbox" || !conIA;
+let iaSandbox = false; // el sandbox empieza siempre con IA simulada: gastar es una decisión de cada vez
+const simulada = () => !(modo === "sandbox" ? iaSandbox : conIA);
 const actual = () => (modo === "sandbox" ? SANDBOX : NIVELES[nivel]);
 const CASILLERO = { campaña: "fabrica", sandbox: "fabrica-sandbox" };
 let herramienta = null, conectando = null, arrastre = null, elegida = null, mouse = { x: -99999, y: -99999 };
@@ -213,7 +214,7 @@ function arrancar(rescate) {
   if (rescate) mensajes = [rescate];
   else if (n.libre) {
     const texto = $("mensaje").value.trim();
-    if (!texto && !n.simulado) return $("mensaje").focus();
+    if (!texto && !n.azar) return $("mensaje").focus();
     mensajes = texto ? [{ texto }] : Array.from({ length: Number($("cantidad").value) }, () => { const m = AZAR[Math.floor(Math.random() * AZAR.length)]; return { ...m, texto: tr(m.texto) }; });
   }
   if (!cintaDe("entrada", "sale")) return avisar("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
@@ -305,7 +306,7 @@ function cerrar() {
 }
 let ultimos = [];
 // De quién es un caso. En los niveles se sabe qué es; con un mensaje propio, recién cuando pasa por un Clasificador.
-const emisor = (m) => m.cliente || tr("Tú"), clase = (m) => m.es ?? m.ficha?.tipo;
+const emisor = (m) => m.cliente || tr("Tú"), clase = (m) => (actual().azar ? m.ficha?.tipo ?? m.es : m.es ?? m.ficha?.tipo); // en el sandbox se ve lo que decidió el Clasificador, acierte o no
 const rotulo = (m) => [m.ficha.ticket, emisor(m), clase(m) && tr(clase(m))].filter(Boolean).join(", ");
 const caso = (m) => h("div", { className: "caso" }, m.ficha && h("b", { textContent: m.ficha.ticket }), h("span", { textContent: emisor(m) }), h("i", { className: clase(m) ?? "", textContent: clase(m) ?? "sin clasificar" }));
 // El cliente dio un número de pedido y no pasó por un Buscador de pedidos.
@@ -405,7 +406,7 @@ function pintarMensajes(m) {
   }
   const pendientes = corrida?.porSalir ?? (todos.length ? [] : (n.mensajes ?? []).map((x) => ({ ...x, texto: tr(x.texto) })));
   const fila = (x, sale) => h("li", { className: sale ? "" : "espera" }, caso(x), h("p", { textContent: x.texto }), h("small", { textContent: sale ? "En la fábrica" : "En espera" }));
-  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.simulado ? "Clientes ficticios. Escribe tu propio mensaje junto a la barra, o déjalo vacío para recibir mensajes al azar." : n.libre ? "En este modo, tú eres el cliente: escribe el mensaje junto a la barra." : "Clientes ficticios. En este nivel, los mensajes son siempre los mismos." }),
+  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.azar ? "Clientes ficticios. Escribe tu propio mensaje junto a la barra, o déjalo vacío para recibir mensajes al azar." : n.libre ? "En este modo, tú eres el cliente: escribe el mensaje junto a la barra." : "Clientes ficticios. En este nivel, los mensajes son siempre los mismos." }),
     todos.length + pendientes.length ? h("ul", { className: "charlas" }, ...todos.map((x) => fila(x, true)), ...pendientes.map((x) => fila(x, false))) : "");
 }
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
@@ -468,8 +469,9 @@ function actualizar() {
   $("niveles").replaceChildren(...NIVELES.map((x, i) => { const b = h("button", { type: "button", textContent: x.libre ? "∞" : i + 1, disabled: i > pasados, onclick: () => irA(i) }); b.setAttribute("aria-label", x.libre ? tr("Modo libre") : tr("Nivel {}", i + 1)); if (i === nivel) b.setAttribute("aria-current", "step"); return b; }));
   $("objetivo").textContent = tr(pista());
   const todos = corrida?.todos ?? ultimos, listos = todos.filter((m) => m.listo);
-  $("niveles").hidden = !!n.simulado; $("costo").parentElement.hidden = !!n.simulado; $("cuantos").hidden = !n.simulado;
-  $("mensaje").placeholder = tr(n.simulado ? "Escribe un mensaje o déjalo vacío para mensajes al azar" : "Escribe un mensaje de cliente");
+  $("niveles").hidden = !!n.azar; $("tipo-ia").hidden = $("cuantos").hidden = !n.azar; $("costo").parentElement.hidden = !!n.azar && simulada();
+  for (const b of $("tipo-ia").children) { b.setAttribute("aria-pressed", !!b.dataset.real === iaSandbox); b.disabled = !!corrida; }
+  $("mensaje").placeholder = tr(n.azar ? "Escribe un mensaje o déjalo vacío para mensajes al azar" : "Escribe un mensaje de cliente");
   $("entregados").parentElement.hidden = !!n.libre;
   $("entregados").textContent = `${listos.filter((m) => !m.problema).length}/${n.mensajes?.length ?? 1}`;
   const tokens = todos.length ? Math.round(todos.reduce((s, m) => s + m.tokens, 0) / todos.length) : 0;
@@ -716,7 +718,7 @@ lienzo.onpointercancel = (e) => { dedos.delete(e.pointerId); paneo = quitando = 
 lienzo.onpointerleave = () => { encima = null; sinCartel(); if (!conectando && !arrastre) mouse = { x: -99999, y: -99999 }; };
 lienzo.oncontextmenu = (e) => e.preventDefault();
 addEventListener("keydown", (e) => {
-  if ($("ajustes").open || e.target.matches("input, select, textarea") || e.altKey) return;
+  if ($("ajustes").open || $("condiciones").open || e.target.matches("input, select, textarea") || e.altKey) return;
   const tecla = e.key.toLowerCase(), ventana = [$("ventana"), $("enciclopedia")].find((d) => d.open);
   if (e.ctrlKey || e.metaKey) { if (!ventana && modo !== "menu" && (tecla === "z" || tecla === "y")) { e.preventDefault(); deshacer(tecla === "y" || e.shiftKey); } return; }
   const n = "123456789".indexOf(e.key);
@@ -779,11 +781,34 @@ function entrar(cual) {
   cargar(); centrar(); actualizar();
 }
 $("jugar-sin-ia").onclick = () => { conIA = false; entrar("campaña"); };
-$("jugar").onclick = async () => {
+$("jugar").onclick = () => pedirIA("campaña");
+for (const b of $("tipo-ia").children) b.onclick = () => { if (b.dataset.real) return iaSandbox || pedirIA("sandbox"); iaSandbox = false; ultimos = []; actualizar(); };
+// La IA real gasta dinero de quien juega: primero acepta las condiciones y después, si le falta, conecta la suya.
+const CONDICIONES = 2; // subirlo si cambian: se vuelven a pedir
+let destinoIA = null; // adónde seguir cuando termine de conectarla
+async function pedirIA(destino) {
   const c = await clave().catch(() => null);
-  if (c?.lugar === "falta") { abrirAjustes(); return avisoClave("Para jugar con IA real, primero conecta una. También puedes elegir «Jugar sin IA»."); }
-  conIA = true; entrar("campaña");
-};
+  if (opciones.condiciones !== CONDICIONES) {
+    if (!(await leerCondiciones(c))) return;
+    opciones.condiciones = CONDICIONES; localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones));
+  }
+  if (c?.lugar !== "falta") return usarIA(destino);
+  destinoIA = destino; await abrirAjustes(); $("seccion-clave").scrollIntoView(); if (guardada?.llavero) avisoClave("Conecta tu IA. Al cerrar Ajustes, sigues donde estabas.", true);
+}
+function usarIA(destino) {
+  if (destino === "campaña") { conIA = true; return entrar(destino); }
+  if (modo !== "sandbox") entrar("sandbox");
+  iaSandbox = true; ultimos = []; $("cantidad").value = 1; actualizar(); // de a uno, para no gastar de más sin querer
+}
+function leerCondiciones(c, soloLeer = false) {
+  const d = $("condiciones"), lista = c && c.lugar !== "falta", enlace = lista && PROVEEDOR[c.proveedor][2];
+  $("condiciones-proveedor").replaceChildren(...(enlace ? [tr("También rigen las de tu proveedor:") + " ", h("a", { href: enlace, target: "_blank", rel: "noopener noreferrer", textContent: PROVEEDOR[c.proveedor][0] }), "."] : [tr("También rigen las de tu proveedor.")]));
+  $("condiciones-estado").textContent = lista ? tr("Conectada a {}, modelo {}.", PROVEEDOR[c.proveedor][0] ?? new URL(c.url).host, c.modelo) : tr("No hay ninguna IA conectada.");
+  $("condiciones-si").hidden = soloLeer; $("condiciones-si").textContent = tr(lista ? "Aceptar y usar IA real" : "Aceptar y conectar mi IA"); $("condiciones-no").textContent = tr(soloLeer ? "Cerrar" : "Cancelar");
+  return new Promise((listo) => { d.returnValue = ""; d.onclose = () => listo(d.returnValue === "si"); d.showModal(); d.scrollTop = 0; });
+}
+$("condiciones-si").onclick = () => $("condiciones").close("si"); $("condiciones-no").onclick = () => $("condiciones").close("no");
+$("ver-condiciones").onclick = () => leerCondiciones(guardada, true);
 $("sandbox").onclick = () => entrar("sandbox");
 $("ir-menu").onclick = irAlMenu;
 for (const b of document.querySelectorAll(".abrir-enciclopedia")) b.onclick = () => abrirEnciclopedia();
@@ -821,10 +846,11 @@ async function clave(metodo = "GET", ruta = "", cuerpo) {
   return j;
 }
 function avisoClave(t, bien = false) { const a = $("clave-aviso"); a.textContent = tr(t); a.hidden = !t; a.className = bien ? "bien" : ""; }
-const PROVEEDOR = { openai: ["OpenAI", "https://platform.openai.com/api-keys"], anthropic: ["Anthropic", "https://platform.claude.com/settings/keys"], google: ["Google", "https://aistudio.google.com/apikey"], openrouter: ["OpenRouter", "https://openrouter.ai/settings/keys"], otro: [] };
+const PROVEEDOR = { openai: ["OpenAI", "https://platform.openai.com/api-keys", "https://openai.com/policies/"], anthropic: ["Anthropic", "https://platform.claude.com/settings/keys", "https://www.anthropic.com/legal/commercial-terms"], google: ["Google", "https://aistudio.google.com/apikey", "https://ai.google.dev/gemini-api/terms"], openrouter: ["OpenRouter", "https://openrouter.ai/settings/keys", "https://openrouter.ai/terms"], otro: [] };
 let guardada = null; // lo último que dijo el servidor: dónde está la clave y con qué IA. Nunca la clave
 function pintarClave(c) {
-  guardada = c; const e = $("clave-estado"); e.className = c.lugar;
+  guardada = c; if (c.lugar === "falta" && iaSandbox) { iaSandbox = false; actualizar(); }
+  const e = $("clave-estado"); e.className = c.lugar;
   const ia = c.proveedor && tr("Conectada a {}, modelo {}.", PROVEEDOR[c.proveedor][0] ?? new URL(c.url).host, c.modelo);
   e.textContent = { llavero: () => `${ia} ${tr("La clave está cifrada en {}.", tr(c.llavero))}`, archivo: () => `${ia} ${tr("La clave está en el archivo .env, sin cifrar.")}`, falta: () => tr("No hay ninguna IA conectada.") }[c.lugar]();
   $("ia-proveedor").value = c.proveedor ?? "openai"; $("ia-url").value = c.proveedor === "otro" ? c.url : ""; pintarProveedor();
@@ -856,16 +882,17 @@ confirmar($("clave-borrar"), "¿Confirmar?", () => conClave(() => clave("DELETE"
 confirmar($("borrar-progreso"), "¿Confirmar? No se puede deshacer", () => { localStorage.removeItem("fabrica"); localStorage.removeItem("fabrica-sandbox"); irAlMenu(); $("borrar-progreso").textContent = tr("Progreso borrado"); });
 // Iniciar sesión saca al navegador del juego y lo trae de vuelta con ?conexion=…
 confirmar($("entrar-openrouter"), "Reemplazará tu IA actual. ¿Confirmar?", async () => {
-  try { location.href = (await clave("POST", "/entrar")).url; } catch (e) { avisoClave(e instanceof TypeError ? "No hay conexión con el servidor del juego." : e.message); }
+  try { const { url } = await clave("POST", "/entrar"); if (destinoIA) sessionStorage.setItem("destino-ia", destinoIA); location.href = url; } catch (e) { avisoClave(e instanceof TypeError ? "No hay conexión con el servidor del juego." : e.message); }
 }, () => guardada && guardada.lugar !== "falta");
 const VUELTA = { lista: "Conexión lista. Ya puedes jugar con IA real.", sinsaldo: "Cuenta conectada, pero sin saldo. Agrega saldo en openrouter.ai para jugar.", cancelada: "Conexión cancelada.", vencida: "El inicio de sesión venció. Inténtalo de nuevo.", fallo: "No se pudo conectar con OpenRouter. Inténtalo de nuevo." };
 async function volverDeOpenRouter() {
   const como = new URLSearchParams(location.search).get("conexion"); if (!Object.hasOwn(VUELTA, como ?? "")) return;
+  const destino = sessionStorage.getItem("destino-ia"); sessionStorage.removeItem("destino-ia"); if (como === "lista") destinoIA = destino;
   history.replaceState(null, "", "/"); await abrirAjustes(); avisoClave(VUELTA[como], como === "lista"); $("seccion-clave").scrollIntoView();
 }
 async function abrirAjustes() { desarmar(); avisoClave(""); $("borrar-progreso").textContent = tr("Borrar niveles y sandbox"); $("ajustes").showModal(); try { pintarClave(await clave()); } catch { avisoClave("No hay conexión con el servidor del juego."); } }
 $("abrir-ajustes").onclick = abrirAjustes; $("cerrar-ajustes").onclick = () => $("ajustes").close();
-$("ajustes").onclose = () => { $("clave-nueva").value = ""; desarmar(); };
+$("ajustes").onclose = () => { $("clave-nueva").value = ""; desarmar(); const destino = destinoIA; destinoIA = null; if (destino && guardada && guardada.lugar !== "falta") usarIA(destino); };
 
 /* ---------- Idioma ---------- */
 function cambiarIdioma(id) {

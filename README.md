@@ -32,7 +32,9 @@ Está en español e inglés. El idioma se cambia en el menú o en Ajustes.
 
 - **Jugar:** tres niveles y un modo libre, con IA real. Necesita una clave de tu proveedor de IA y gasta tokens.
 - **Jugar sin IA:** los mismos niveles con IA simulada. Comparte el progreso con «Jugar».
-- **Sandbox:** todas las máquinas, sin objetivos y con clientes al azar. IA simulada.
+- **Sandbox:** todas las máquinas, sin objetivos y con clientes al azar. Empieza con IA simulada; arriba se cambia a la tuya.
+
+La primera vez que elegís IA real, el juego avisa los costos, los riesgos y las condiciones. Si no tenés una IA conectada, te lleva a conectarla. Se vuelven a leer en Ajustes.
 
 ## Controles
 
