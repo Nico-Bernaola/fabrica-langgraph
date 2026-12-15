@@ -69,7 +69,9 @@ Los modelos recomendados envejecen: revisarlos en la página de cada proveedor.
 
 ### IA real: aviso y condiciones
 
-Todo camino a la IA real pasa por `pedirIA()` en `juego.js`: muestra las condiciones una vez (`CONDICIONES` es su versión: subirla si cambian), y si falta la conexión abre Ajustes y sigue solo al cerrarlo. El sandbox empieza siempre con IA simulada (`iaSandbox`), y al pasar a la real manda un mensaje por vez, para no gastar sin querer.
+Todo camino a la IA real pasa por `pedirIA()` en `juego.js`: muestra las condiciones una vez (`CONDICIONES` es su versión: subirla si cambian), y si falta la conexión abre Ajustes y sigue solo al cerrarlo. Al abrir el juego, el sandbox empieza con IA simulada (`iaSandbox`), y al pasar a la real manda un mensaje por vez, para no gastar sin querer.
+
+Con las condiciones ya aceptadas, cada entrada a una pantalla con IA real muestra un aviso chico (`avisarIA()`, `#aviso-ia`), también al volver del menú. Se apaga con su casilla y se recupera en Ajustes (`opciones.avisarIA`). El aviso se va solo a los 8 segundos y espera si el mouse está encima. Su botón abre las condiciones en modo lectura, con «Desactivar IA real»: pasa a la simulada y deja la conexión guardada.
 
 **Quien hizo el juego no recibe claves de nadie, nunca: fue un pedido de quien lo encargó.** Cada persona corre el juego en su computadora, y la clave queda en el llavero de su sistema. No agregar ningún servidor propio por el que pasen claves. Las condiciones son un aviso en lenguaje simple, no las revisó un abogado.
 
@@ -104,7 +106,7 @@ Límite conocido: un programa malicioso con el mismo usuario puede pedirle la cl
 
 ### Tiempo y pausa
 
-`pausa` y `velocidad` viven en `juego.js` y solo frenan la animación: lo que el servidor ya empezó, termina igual. Con `pausa` no corre `avanzar()`, pero la cámara, las ventanas y la decisión de la Persona siguen andando. Ningún panel se cierra solo ni por tocar el terreno: fue un pedido de quien lo encargó.
+`pausa` y `velocidad` viven en `juego.js` y solo frenan la animación: lo que el servidor ya empezó, termina igual. Con `pausa` no corre `avanzar()`, pero la cámara, las ventanas y la decisión de la Persona siguen andando. Ningún panel se cierra solo ni por tocar el terreno: fue un pedido de quien lo encargó. La única excepción, también a pedido, es `#aviso-ia`.
 
 ### Qué se muestra primero
 

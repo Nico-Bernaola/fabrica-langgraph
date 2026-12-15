@@ -476,7 +476,7 @@ function pintarTiempo() {
   $("en-pausa").hidden = !pausa;
 }
 function actualizar() {
-  pintarTiempo();
+  pintarTiempo(); if (modo === "menu" || simulada()) $("aviso-ia").hidden = true;
   const n = actual();
   $("niveles").replaceChildren(...NIVELES.map((x, i) => { const b = h("button", { type: "button", textContent: x.libre ? "∞" : i + 1, disabled: i > pasados, onclick: () => irA(i) }); b.setAttribute("aria-label", x.libre ? tr("Modo libre") : tr("Nivel {}", i + 1)); if (i === nivel) b.setAttribute("aria-current", "step"); return b; }));
   $("objetivo").textContent = tr(pista());
@@ -742,7 +742,7 @@ addEventListener("keydown", (e) => {
   if (ventana) { if (n >= 0) ponerEnCasilla(n); return; }
   if (FLECHAS[tecla]) { e.preventDefault(); return apretadas.add(tecla); }
   if (tecla === "c") return centrar();
-  if (e.key === "Escape") { tomar(null); $("resultado").hidden = true; }
+  if (e.key === "Escape") { tomar(null); $("resultado").hidden = $("aviso-ia").hidden = true; }
   else if (tecla === "q") { const m = herramienta ? null : sobreMaquina(mouse.x, mouse.y); tomar(m?.tipo, m?.clase); }
   else if (e.key === "Delete" || e.key === "Backspace") borrarElegida();
   else if (n >= 0) tomar(opciones.barra[n] === herramienta ? null : opciones.barra[n]);
@@ -790,8 +790,10 @@ function irAlMenu() {
 }
 function entrar(cual) {
   detener(); modo = cual; document.body.classList.remove("en-menu"); ultimos = []; herramienta = null; velocidad = opciones.velocidad; $("mensaje").value = "";
-  cargar(); centrar(); actualizar();
+  cargar(); centrar(); actualizar(); avisarIA();
 }
+// Cada vez que se entra a una pantalla con IA real, salvo que se haya pedido no verlo más.
+function avisarIA() { $("aviso-ia-no").checked = false; $("aviso-ia").hidden = !opciones.avisarIA || modo === "menu" || simulada(); }
 $("jugar-sin-ia").onclick = () => { conIA = false; entrar("campaña"); };
 $("jugar").onclick = () => pedirIA("campaña");
 for (const b of $("tipo-ia").children) b.onclick = () => { if (b.dataset.real) return iaSandbox || pedirIA("sandbox"); iaSandbox = false; ultimos = []; actualizar(); };
@@ -799,28 +801,38 @@ for (const b of $("tipo-ia").children) b.onclick = () => { if (b.dataset.real) r
 const CONDICIONES = 2; // subirlo si cambian: se vuelven a pedir
 let destinoIA = null; // adónde seguir cuando termine de conectarla
 async function pedirIA(destino) {
-  const c = await clave().catch(() => null);
-  if (opciones.condiciones !== CONDICIONES) {
+  const c = await clave().catch(() => null), faltaLeerlas = opciones.condiciones !== CONDICIONES;
+  if (faltaLeerlas) {
     if (!(await leerCondiciones(c))) return;
     opciones.condiciones = CONDICIONES; localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones));
   }
-  if (c?.lugar !== "falta") return usarIA(destino);
+  if (c?.lugar !== "falta") return usarIA(destino, faltaLeerlas);
   destinoIA = destino; await abrirAjustes(); $("seccion-clave").scrollIntoView(); if (guardada?.llavero) avisoClave("Conecta tu IA. Al cerrar Ajustes, sigues donde estabas.", true);
 }
-function usarIA(destino) {
-  if (destino === "campaña") { conIA = true; return entrar(destino); }
-  if (modo !== "sandbox") entrar("sandbox");
-  iaSandbox = true; ultimos = []; $("cantidad").value = 1; actualizar(); // de a uno, para no gastar de más sin querer
+function usarIA(destino, recienLeidas = false) {
+  if (destino === "campaña") { conIA = true; entrar(destino); }
+  else {
+    if (modo !== "sandbox") entrar("sandbox");
+    iaSandbox = true; ultimos = []; $("cantidad").value = 1; actualizar(); avisarIA(); // de a uno, para no gastar de más sin querer
+  }
+  if (recienLeidas) $("aviso-ia").hidden = true; // acaba de leer lo mismo, completo
 }
 function leerCondiciones(c, soloLeer = false) {
   const d = $("condiciones"), lista = c && c.lugar !== "falta", enlace = lista && PROVEEDOR[c.proveedor][2];
   $("condiciones-proveedor").replaceChildren(...(enlace ? [tr("También rigen las de tu proveedor:") + " ", h("a", { href: enlace, target: "_blank", rel: "noopener noreferrer", textContent: PROVEEDOR[c.proveedor][0] }), "."] : [tr("También rigen las de tu proveedor.")]));
   $("condiciones-estado").textContent = lista ? tr("Conectada a {}, modelo {}.", PROVEEDOR[c.proveedor][0] ?? new URL(c.url).host, c.modelo) : tr("No hay ninguna IA conectada.");
+  $("titulo-condiciones").textContent = tr(soloLeer ? "Qué significa usar IA real" : "Antes de usar IA real");
+  $("condiciones-apagar").hidden = !soloLeer || modo === "menu" || simulada();
   $("condiciones-si").hidden = soloLeer; $("condiciones-si").textContent = tr(lista ? "Aceptar y usar IA real" : "Aceptar y conectar mi IA"); $("condiciones-no").textContent = tr(soloLeer ? "Cerrar" : "Cancelar");
   return new Promise((listo) => { d.returnValue = ""; d.onclose = () => listo(d.returnValue === "si"); d.showModal(); d.scrollTop = 0; });
 }
 $("condiciones-si").onclick = () => $("condiciones").close("si"); $("condiciones-no").onclick = () => $("condiciones").close("no");
 $("ver-condiciones").onclick = () => leerCondiciones(guardada, true);
+// Pasa a la simulada sin salir de donde estás. La conexión queda guardada: se borra en Ajustes.
+$("condiciones-apagar").onclick = () => { $("condiciones").close("no"); detener(); if (modo === "sandbox") iaSandbox = false; else conIA = false; ultimos = []; avisar("IA real desactivada. Ahora usas IA simulada, sin costo."); };
+$("aviso-ia-no").onchange = (e) => { opciones.avisarIA = !e.target.checked; localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); aplicar(); };
+$("aviso-ia-cerrar").onclick = $("aviso-ia-ok").onclick = $("aviso-ia").onanimationend = () => { $("aviso-ia").hidden = true; };
+$("aviso-ia-mas").onclick = async () => { $("aviso-ia").hidden = true; leerCondiciones(await clave().catch(() => null), true); };
 $("sandbox").onclick = () => entrar("sandbox");
 $("ir-menu").onclick = irAlMenu;
 for (const b of document.querySelectorAll(".abrir-enciclopedia")) b.onclick = () => abrirEnciclopedia();
@@ -837,7 +849,7 @@ addEventListener("click", (e) => { if (e.target.closest?.("button")) sonar("boto
 
 /* ---------- Ajustes ---------- */
 const BARRA = Array.from({ length: 9 }, (_, i) => TODAS[i] ?? null);
-const opciones = { barra: BARRA, volumen: 40, velocidad: 1, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
+const opciones = { barra: BARRA, volumen: 40, velocidad: 1, avisarIA: true, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
 try { Object.assign(opciones, JSON.parse(localStorage.getItem("fabrica-ajustes")?.replace(/"trituradora(\d*)"/g, '"papelera$1"') ?? null)); } catch { /* se usan los de fábrica */ }
 for (const t of TODAS) if (!opciones.barra.includes(t) && opciones.barra.includes(null)) opciones.barra[opciones.barra.indexOf(null)] = t; // máquinas nuevas
 if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...BARRA];
@@ -847,9 +859,9 @@ if (!IDIOMAS.includes(opciones.idioma)) opciones.idioma = "es";
 ponerIdioma(opciones.idioma);
 function aplicar() {
   ponerVolumen(opciones.volumen / 100); document.body.style.setProperty("--z", opciones.tamano); medir();
-  $("volumen").value = opciones.volumen; $("velocidad-inicial").value = opciones.velocidad; $("tamano").value = opciones.tamano; $("calma").checked = opciones.calma;
+  $("volumen").value = opciones.volumen; $("velocidad-inicial").value = opciones.velocidad; $("tamano").value = opciones.tamano; $("calma").checked = opciones.calma; $("avisar-ia").checked = opciones.avisarIA;
 }
-for (const [id, leer] of Object.entries({ volumen: (e) => ["volumen", Number(e.value)], "velocidad-inicial": (e) => ["velocidad", Number(e.value)], tamano: (e) => ["tamano", Number(e.value)], calma: (e) => ["calma", e.checked] }))
+for (const [id, leer] of Object.entries({ volumen: (e) => ["volumen", Number(e.value)], "velocidad-inicial": (e) => ["velocidad", Number(e.value)], tamano: (e) => ["tamano", Number(e.value)], calma: (e) => ["calma", e.checked], "avisar-ia": (e) => ["avisarIA", e.checked] }))
   $(id).onchange = (e) => { const [k, v] = leer(e.target); opciones[k] = v; localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); aplicar(); if (k === "volumen") sonar("bien"); };
 $("completa").onchange = (e) => (e.target.checked ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { e.target.checked = !!document.fullscreenElement; });
 document.addEventListener("fullscreenchange", () => ($("completa").checked = !!document.fullscreenElement));

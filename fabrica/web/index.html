@@ -25,6 +25,13 @@
   <aside id="tarjeta" class="panel" hidden></aside>
   <section id="decision" class="panel" role="dialog" aria-label="Decisión pendiente" hidden></section>
   <section id="resultado" class="panel" role="dialog" aria-label="Resultado" hidden></section>
+  <section id="aviso-ia" class="panel" aria-labelledby="titulo-aviso-ia" hidden>
+    <div class="cabeza"><h2 id="titulo-aviso-ia">Estás usando IA real</h2><button type="button" class="cerrar" id="aviso-ia-cerrar" aria-label="Cerrar">✕</button></div>
+    <p>Cada mensaje gasta tokens de tu cuenta.</p>
+    <label><input type="checkbox" id="aviso-ia-no"> No volver a mostrar este mensaje</label>
+    <div class="fila"><button type="button" id="aviso-ia-mas">¿Qué significa esto?</button><button type="button" id="aviso-ia-ok" class="si">OK</button></div>
+    <i aria-hidden="true"></i>
+  </section>
   <aside id="codigo" class="panel" hidden><h2>Tu fábrica, en código</h2><pre></pre></aside>
 </main>
 
@@ -128,6 +135,7 @@
     </form>
     <div class="fila"><button type="button" id="clave-mover" hidden>Pasarla al llavero cifrado</button><button type="button" id="clave-borrar" hidden>Borrar la clave</button></div>
     <p id="clave-aviso" role="alert" hidden></p>
+    <label class="linea">Avisar al entrar con IA real <input type="checkbox" id="avisar-ia"></label>
     <div class="fila"><button type="button" id="ver-condiciones">Costos y condiciones de la IA real</button></div>
     <details><summary>Seguridad de la clave</summary>
       <ul>
@@ -144,7 +152,7 @@
   </section>
 </dialog>
 <dialog id="condiciones" aria-labelledby="titulo-condiciones">
-  <h2 id="titulo-condiciones">Antes de usar IA real</h2>
+  <h2 id="titulo-condiciones"></h2>
   <dl>
     <div><dt>Puede costar dinero</dt><dd>Cada mensaje gasta tokens de tu cuenta. Te cobra tu proveedor de IA, no el juego. Ponle un límite de gasto a tu cuenta.</dd></div>
     <div><dt>Los mensajes salen de tu computadora</dt><dd>Tu proveedor recibe lo que escribes y la información del negocio. No pongas datos personales ni contraseñas.</dd></div>
@@ -153,7 +161,7 @@
     <div><dt>Condiciones</dt><dd>Usas tu propia cuenta y eres responsable de su uso, sus gastos y lo que hagas con las respuestas. El juego se ofrece tal como está, sin garantías. Hasta donde lo permita la ley, quien lo hizo no se hace responsable de gastos, pérdidas o daños por usarlo. <span id="condiciones-proveedor"></span></dd></div>
   </dl>
   <p id="condiciones-estado" role="status"></p>
-  <div class="fila"><button type="button" id="condiciones-no">Cancelar</button><button type="button" id="condiciones-si" class="si"></button></div>
+  <div class="fila"><button type="button" id="condiciones-no">Cancelar</button><button type="button" id="condiciones-apagar" class="no">Desactivar IA real</button><button type="button" id="condiciones-si" class="si"></button></div>
 </dialog>
 <script type="module" src="/web/juego.js"></script>
 </body>

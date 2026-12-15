@@ -177,6 +177,10 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 #tipo-ia { display: flex; gap: 2px; flex: none; } #tipo-ia button { padding: 0 12px; } #tipo-ia [aria-pressed=true]:disabled { opacity: 1; }
 #condiciones dl { margin: 14px 0; display: grid; gap: 12px; } #condiciones dt { font-weight: 800; } #condiciones dd { margin: 0; color: var(--suave); }
 #condiciones-estado { padding: 8px 12px; background: var(--hueco); border-radius: 3px; overflow-wrap: anywhere; }
+/* Se va solo cuando la línea se termina; con el mouse o el foco encima, espera. */
+#aviso-ia { z-index: 2; top: 14px; left: 50%; transform: translateX(-50%); width: min(380px, calc(100% - 28px)); overflow: hidden; } #aviso-ia p { margin-top: 4px; } #aviso-ia label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; cursor: pointer; } #aviso-ia .fila { margin-top: 4px; } #aviso-ia #aviso-ia-ok { flex: 0 1 90px; }
+#aviso-ia i { position: absolute; inset: auto 0 0; height: 4px; background: var(--naranja); transform-origin: left; animation: irse 8s linear forwards; } #aviso-ia:is(:hover, :focus-within, .arrastrando) i { animation-play-state: paused; }
+@keyframes irse { to { transform: scaleX(0); } }
 @media (max-width: 900px) { .medidor[hidden] + .medidor { margin-left: auto; } }
 
 /* Ventanas que se arrastran: ver ventanas.js. El código se puede seguir copiando. */
