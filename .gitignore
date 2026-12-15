@@ -13,3 +13,6 @@ __pycache__/
 # Configuración personal
 .claude/settings.local.json
 .DS_Store
+
+# Bitácora personal: queda solo en esta computadora
+/bitacora/

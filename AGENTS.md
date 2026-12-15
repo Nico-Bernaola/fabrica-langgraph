@@ -198,6 +198,12 @@ uvicorn.run(servidor.app, host="127.0.0.1", port=8125, log_level="warning")
 
 Qué mirar después de un cambio: los tres niveles sin IA, los dos idiomas, que una fábrica mal armada pierda, la Persona (aprobar y rechazar), la ventana de la E, la consola sin errores, 375 px de ancho y el tamaño de la interfaz en 60 % y 120 %.
 
+## Bitácora de problemas
+
+`bitacora/` es un registro personal de quien encargó el juego: cómo se descubrió cada problema y cómo se resolvió. **Git la ignora y nunca se sube, ni al repositorio ni a ningún otro servicio** (nada de `git add -f`). Por eso puede faltar en una copia nueva.
+
+Al resolver un problema, anotarlo ahí en el mismo momento, con el formato y el tope de líneas de su `README.md`. Incluye los errores de quien programa, no solo los del código, y qué falta comprobar.
+
 ## Cosas que ya mordieron
 
 - Con la pestaña oculta el navegador no dibuja. La simulación sigue con un `setInterval`.
