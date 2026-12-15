@@ -113,7 +113,7 @@ En todo panel con un mensaje van arriba, y sin scroll, quién escribe, qué dijo
 
 Es un solo texto para toda la fábrica (`opciones.negocio`; vacío quiere decir el de ejemplo, `NEGOCIO`). Viaja en cada pedido y queda en `Ficha.negocio`. Cada Redactor tiene `informado`; las partidas viejas no lo tienen y se toma como verdadero. A los que no lo reciben, `construir()` los envuelve con `_sin_negocio()`. El Redactor anota `informado` en la ficha: dice qué recibió, no si la respuesta es cierta.
 
-Al cliente nunca se le dice «no tengo ese dato»: fue un pedido de quien lo encargó. Si falta algo, el Redactor le avisa que lo consulta con el equipo y anota `pendiente` (la IA lo indica empezando con la palabra PENDIENTE, que se quita). Se descartó frenar el caso para preguntarle al jugador: era demasiado para lo que resuelve.
+Al cliente nunca se le dice «no tengo ese dato»: fue un pedido de quien lo encargó. Si falta algo, el Redactor le avisa que lo consulta con el equipo y anota `pendiente` (la IA lo indica empezando con la palabra PENDIENTE; `_sin_marca()` la quita aunque la ponga en el medio). Se descartó frenar el caso para preguntarle al jugador: era demasiado para lo que resuelve.
 
 La IA simulada contesta con el renglón que habla del mismo tema (`TEMAS`). No agregarle un buscador de verdad.
 
@@ -215,4 +215,5 @@ Nada de esto está empezado:
 - Pruebas automáticas de `construir()`, de las protecciones del servidor y de los niveles.
 - Más niveles: ciclos, varios agentes, memoria entre conversaciones y reintentos.
 - Comprobar de quién es el pedido. Hoy alcanza con un número válido para ver sus datos y cobrar la devolución. Se dejó así a propósito, porque todo es inventado y local. Es obligatorio antes de usar pedidos, dinero o clientes reales: se comprueba con código, no en el prompt, y la identidad viene del canal (sesión, número de WhatsApp), nunca de lo que dice el mensaje.
+- Bloquear a quien manda basura: al destruir un mensaje en la Papelera, una persona puede marcar a quien lo envió, y a la tercera marca se lo frena en la Entrada, antes de gastar IA. Se dejó para un servicio real: acá los clientes son inventados y quien juega se bloquearía solo. Las marcas las pone siempre una persona, nunca la IA; vencen (por ejemplo, a los 30 días), el bloqueo se puede deshacer y la identidad viene del canal.
 - Para ofrecerlo como servicio haría falta otro diseño: usuarios, claves por cliente, límites de gasto, una base de datos para los casos en espera y monitoreo. El servidor actual no es el punto de partida para publicar.
