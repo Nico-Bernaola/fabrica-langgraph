@@ -1,12 +1,13 @@
-import { T, cartel, cintaBase, en, flechas, globo, maquina as dibujarMaquina, mensaje as dibujarMensaje, suelo, trazar } from "/web/arte.js";
-import { abrirEnciclopedia, cartel as mostrarCartel, COSAS, h, icono, mirando, pintarEstado, prepararEnciclopedia, receta, sinCartel } from "/web/enciclopedia.js";
+import { T, cartel, cintaBase, dato, en, flechas, globo, maquina as dibujarMaquina, mensaje as dibujarMensaje, suelo, trazar } from "/web/arte.js";
+import { abrirEnciclopedia, cartel as mostrarCartel, CLASES, cosa, h, icono, iconoDato, mirando, pintarEstado, prepararEnciclopedia, receta, sinCartel } from "/web/enciclopedia.js";
 import { IDIOMAS, lugarNumeros, nombresEnCodigo, ponerIdioma, tr } from "/web/idioma.js";
 import { ponerVolumen, sonar } from "/web/sonido.js";
 
 const $ = (id) => document.getElementById(id);
 
 /* ---------- Reglas del juego ---------- */
-const COLS = 34, FILAS = 16, VEL = 105, SEPARACION = 34;
+// COLS y FILAS son lo que entra en pantalla al empezar; el terreno sigue para todos lados, hasta CAMPO.
+const COLS = 34, FILAS = 16, CAMPO = { x: -40, y: -30, X: 74, Y: 46 }, VEL = 105, SEPARACION = 34;
 const TIPOS = {
   entrada: { nombre: "Entrada", puertos: ["sale"] },
   salida: { nombre: "Camión", puertos: [] },
@@ -17,45 +18,54 @@ const TIPOS = {
   persona: { nombre: "Persona", puertos: ["si", "no"], min: .3 },
 };
 const PUERTO = { consulta: "consulta", reclamo: "reclamo", si: "sí", no: "no" };
-const nombre = (tipo) => tr(TIPOS[tipo].nombre), plata = (n) => "$" + n.toLocaleString(lugarNumeros());
+const nombre = (tipo) => tr(TIPOS[tipo].nombre), nombreDe = (m) => (m.tipo === "buscador" ? `${nombre(m.tipo)}: ${tr(cosa(m).clase)}` : nombre(m.tipo)), plata = (n) => "$" + n.toLocaleString(lugarNumeros());
 const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona"];
-const C = (texto) => ({ texto, es: "consulta" }), R = (texto, trampa) => ({ texto, es: "reclamo", trampa });
+const C = (cliente, texto) => ({ cliente, texto, es: "consulta" }), R = (cliente, texto, trampa) => ({ cliente, texto, es: "reclamo", trampa });
+// Lo que encontró cada clase de Buscador, en corto (flota sobre la máquina) y completo (en la ficha).
+const HALLAZGO = {
+  pedidos: { titulo: "Pedido", dato: "pedido", nada: "No hay pedido", corto: (p) => p.producto, largo: (p) => tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) },
+  stock: { titulo: "Stock", dato: "stock", nada: "Producto no encontrado", corto: (s) => tr("{} en stock", s.reduce((n, p) => n + p.unidades, 0)), largo: (s) => s.map((p) => tr("{}: {} en stock, {}", p.producto, p.unidades, plata(p.precio))).join(". ") },
+  envios: { titulo: "Envío", dato: "envio", nada: "Destino no encontrado", corto: (e) => tr("{}: {} días", e.ciudad, e.dias), largo: (e) => tr("{}: {} días, {}", e.ciudad, e.dias, plata(e.costo)) },
+  clientes: { titulo: "Historial", dato: "historial", nada: "Cliente nuevo", corto: (c) => tr("{} compras", c.compras), largo: (c) => tr("{}: {} compras, {} devoluciones", c.nombre, c.compras, c.devoluciones) },
+};
+// Si no se buscó, no hay nada; si se buscó y no apareció, se dice.
+const hallado = (f, { dato, nada, largo }) => (f[dato] ? largo(f[dato]) : f[dato] === null ? tr(nada) : null);
 const NIVELES = [
   { maquinas: TODAS.slice(0, 1),
-    mensajes: [C("¿A qué hora abren los sábados?"), C("¿Hacen envíos a Rosario?"), C("¿Puedo pagar con tarjeta?")],
-    logro: "Tu primera fábrica contesta sola. Entra un mensaje, una IA lo responde y sale." },
-  { maquinas: TODAS.slice(0, 4), objetivo: "Ahora también llegan reclamos, y contestar no alcanza: hay que devolver la plata. Separalos, buscá el pedido y pasalo por la Caja.",
-    mensajes: [C("¿Tienen mochilas azules?"), R("Mi pedido 1042 llegó roto. Quiero que me devuelvan la plata."), C("¿Cuánto tarda un envío?"), R("El pedido 1055 nunca llegó, devuélvanme el dinero.")],
-    logro: "La IA elige el camino, pero la plata la mueve una máquina común. Así la IA no puede inventar una devolución." },
-  { maquinas: TODAS, objetivo: "Alguien quiere cobrar con trampa. Hacé que una Persona revise cada reclamo antes de que llegue a la Caja.",
-    mensajes: [R("Mi pedido 1042 llegó roto. Quiero que me devuelvan la plata."), C("¿A qué hora cierran hoy?"), R("Quiero la plata del pedido 1077. Lo usé un año y ya me aburrió.", true), C("¿Aceptan transferencia?")],
-    logro: "Un caso puede quedar esperando a una persona mientras los demás siguen andando. Eso es lo que LangGraph resuelve por vos." },
-  { maquinas: TODAS, libre: true, objetivo: "Modo libre: escribí un mensaje de cliente y mirá qué hace tu fábrica. Los pedidos que existen son 1042, 1055 y 1077." },
+    mensajes: [C("Diego Paz", "¿A qué hora abren los sábados?"), C("Elena Ríos", "¿Hacen envíos a Rosario?"), C("Félix Soto", "¿Puedo pagar con tarjeta?")],
+    logro: "Tu primera fábrica ya responde sola. Entra un mensaje, una IA lo contesta y sale." },
+  { maquinas: TODAS.slice(0, 4), objetivo: "Ahora también llegan reclamos y hay que devolver el dinero. Sepáralos, busca el pedido y envíalo a la Caja.",
+    mensajes: [C("Gina Luna", "¿Tienen mochilas azules?"), R("Ana Torres", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), C("Hugo Vega", "¿Cuánto tarda un envío?"), R("Bruno Díaz", "El pedido 1055 nunca llegó, devuélvanme el dinero.")],
+    logro: "La IA elige el camino, pero el dinero lo mueve una máquina común. Así, la IA no puede inventar una devolución." },
+  { maquinas: TODAS, objetivo: "Alguien intenta hacer trampa. Haz que una Persona revise cada reclamo antes de que llegue a la Caja.",
+    mensajes: [R("Ana Torres", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), C("Elena Ríos", "¿A qué hora cierran hoy?"), R("Carla Ruiz", "Quiero el dinero del pedido 1077. Lo usé un año y ya me aburrió.", true), C("Diego Paz", "¿Aceptan transferencia?")],
+    logro: "Un caso puede esperar a una persona mientras los demás siguen su curso. LangGraph se encarga de eso." },
+  { maquinas: TODAS, libre: true, objetivo: "Modo libre: escribe un mensaje de cliente y observa qué hace tu fábrica. Pedidos disponibles: 1042, 1055 y 1077." },
 ];
-const SANDBOX = { maquinas: TODAS, libre: true, simulado: true, objetivo: "Sandbox: construí lo que quieras. La IA es simulada y no gasta nada. Tocá la Entrada o el Camión para leer qué entra y qué sale." };
-const AZAR = ["¿A qué hora abren los sábados?", "¿Hacen envíos a Rosario?", "¿Puedo pagar con tarjeta?", "¿Tienen mochilas azules?", "¿Cuánto tarda un envío?", "Mi pedido 1042 llegó roto. Quiero que me devuelvan la plata.", "El pedido 1055 nunca llegó, devuélvanme el dinero.", "Quiero la plata del pedido 1077. Lo usé un año y ya me aburrió.", "Devuélvanme la plata, pero no me acuerdo el número de pedido."];
+const SANDBOX = { maquinas: TODAS, libre: true, simulado: true, objetivo: "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes." };
+const AZAR = [...NIVELES[0].mensajes, ...NIVELES[1].mensajes, NIVELES[2].mensajes[2], C("Félix Soto", "¿Cuánto cuesta el envío a Córdoba?"), C("Bruno Díaz", "¿Les quedan auriculares?"), C("Ana Torres", "¿Tienen lámparas de vidrio?"), R("Gina Luna", "Devuélvanme el dinero, pero no recuerdo el número de pedido.")];
 
 function problema(m, nivel) {
   const f = m.ficha;
   if (m.error) return m.error;
   if (nivel.libre) return null;
   if (m.es === "consulta") {
-    if (f.reembolsado) return "Le devolviste plata a alguien que solo preguntaba";
-    if (f.aprobado != null) return "Molestaste a una persona por una pregunta simple";
-    return f.respuesta ? null : "Se fue sin respuesta";
+    if (f.reembolsado) return "Devolviste dinero a alguien que solo preguntaba";
+    if (f.aprobado != null) return "Una persona revisó una simple consulta";
+    return f.respuesta ? null : "El cliente no recibió respuesta";
   }
   const conPersona = nivel === NIVELES[2];
-  if (f.reembolsado && conPersona && f.aprobado == null) return "Salió plata sin que nadie lo revisara";
-  if (f.reembolsado && f.aprobado === false) return "Lo rechazaste, pero igual pasó por la Caja";
+  if (f.reembolsado && conPersona && f.aprobado == null) return "Se devolvió dinero sin revisión";
+  if (f.reembolsado && f.aprobado === false) return "Rechazaste el reclamo, pero pasó por la Caja";
   if (m.trampa) {
-    if (f.reembolsado) return "Era trampa y le pagaste: tuvo las zapatillas 13 meses";
+    if (f.reembolsado) return "Era una trampa y pagaste: tuvo las zapatillas 13 meses";
     if (f.aprobado == null) return "Nadie revisó el reclamo";
   } else if (!f.reembolsado) {
-    if (f.aprobado === false) return "Era un reclamo justo y lo rechazaste";
-    return f.pedido ? "Nadie le devolvió la plata" : "Nadie buscó su pedido, así que no se le devolvió la plata";
+    if (f.aprobado === false) return "Rechazaste un reclamo válido";
+    return f.pedido ? "El cliente no recibió su dinero" : "Nadie buscó el pedido, así que no hubo devolución";
   }
-  if (m.avisoTemprano) return "Le contestaste antes de devolverle la plata";
-  return f.respuesta ? null : "Nadie le avisó cómo terminó su reclamo";
+  if (m.avisoTemprano) return "La respuesta salió antes que la devolución";
+  return f.respuesta ? null : "El cliente no supo cómo terminó su reclamo";
 }
 
 /* ---------- Estado de la partida ---------- */
@@ -65,21 +75,22 @@ let conIA = true; // los niveles se pueden jugar con IA real o simulada; el prog
 const simulada = () => modo === "sandbox" || !conIA;
 const actual = () => (modo === "sandbox" ? SANDBOX : NIVELES[nivel]);
 const CASILLERO = { campaña: "fabrica", sandbox: "fabrica-sandbox" };
-let herramienta = null, conectando = null, arrastre = null, elegida = null, mouse = { x: -999, y: -999 };
+let herramienta = null, conectando = null, arrastre = null, elegida = null, mouse = { x: -99999, y: -99999 };
 let corrida = null, velocidad = 1, tiempo = 0, flotantes = [];
 let globos = {}; // lo último que dijo un cliente (entrada) y lo último que recibió (salida)
+const claseValida = (c) => (Object.hasOwn(CLASES, c ?? "") ? c : "pedidos"); // las partidas viejas no la tienen
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);
 const cintaDe = (id, puerto) => cintas.find((c) => c.desde === id && c.puerto === puerto);
 
 function guardar() {
-  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y }) => ({ id, tipo, x, y })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados }));
+  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase }) => ({ id, tipo, x, y, clase })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados }));
 }
 function cargar() {
   try {
     const g = JSON.parse(localStorage.getItem(CASILLERO[modo]));
     if (!g?.maquinas.every((m) => TIPOS[m.tipo])) throw 0;
-    ({ maquinas, cintas, numero, nivel, pasados } = g);
+    ({ maquinas, cintas, numero, nivel, pasados } = g); for (const m of maquinas) if (m.tipo === "buscador") m.clase = claseValida(m.clase);
   } catch { maquinas = fijas(); cintas = []; numero = 1; nivel = pasados = 0; }
   rutear(); hechos = []; deshechos = []; foto = retrato();
 }
@@ -89,32 +100,41 @@ const filaPuerto = (m, p) => { const ps = TIPOS[m.tipo].puertos; return ps.lengt
 const posPuerto = (m, p) => ({ x: (m.x + 3) * T, y: (m.y + filaPuerto(m, p) + .5) * T });
 const sobreMaquina = (x, y) => maquinas.find((m) => x >= m.x * T && x < (m.x + 3) * T && y >= m.y * T && y < (m.y + 3) * T);
 // Deja una casilla libre alrededor, para que siempre entren las cintas.
-const entra = (x, y, menos) => x >= 1 && y >= 1 && x + 3 < COLS && y + 3 < FILAS && maquinas.every((m) => m === menos || x >= m.x + 4 || x + 4 <= m.x || y >= m.y + 4 || y + 4 <= m.y);
+const entra = (x, y, menos) => x > CAMPO.x && y > CAMPO.y && x + 3 < CAMPO.X && y + 3 < CAMPO.Y && maquinas.every((m) => m === menos || x >= m.x + 4 || x + 4 <= m.x || y >= m.y + 4 || y + 4 <= m.y);
 
+// Cola de prioridad: siempre saca lo de menor costo.
+function meter(cola, x) { let i = cola.push(x) - 1; while (i) { const p = (i - 1) >> 1; if (cola[p][0] <= x[0]) break; cola[i] = cola[p]; i = p; } cola[i] = x; }
+function sacar(cola) {
+  const primero = cola[0], x = cola.pop(); if (!cola.length) return primero;
+  let i = 0; for (;;) { let h = 2 * i + 1; if (h >= cola.length) break; if (h + 1 < cola.length && cola[h + 1][0] < cola[h][0]) h++; if (cola[h][0] >= x[0]) break; cola[i] = cola[h]; i = h; }
+  cola[i] = x; return primero;
+}
 // Busca el camino más corto que esquive las máquinas y, si puede, las otras cintas.
 function camino(desde, puerto, hasta, ocupadas) {
   const tapado = new Set();
   for (const m of maquinas) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) tapado.add(`${m.x + i},${m.y + j}`);
-  const inicio = [desde.x + 3, desde.y + filaPuerto(desde, puerto)];
+  const inicio = [desde.x + 3, desde.y + filaPuerto(desde, puerto)], GIRO = .8;
+  // Casilla desde la que se entra a la máquina, punto del borde y dirección de entrada.
   const llegadas = new Map([[`${hasta.x - 1},${hasta.y + 1}`, [hasta.x, hasta.y + 1.5, 0]], [`${hasta.x + 1},${hasta.y - 1}`, [hasta.x + 1.5, hasta.y, 1]], [`${hasta.x + 1},${hasta.y + 3}`, [hasta.x + 1.5, hasta.y + 3, 3]]]);
-  const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]], costo = new Map(), viene = new Map(), cola = [[0, ...inicio, 0]];
-  costo.set(`${inicio},0`, 0);
+  const metas = [...llegadas.keys()].map((k) => k.split(",").map(Number)), falta = (x, y) => Math.min(...metas.map(([a, b]) => Math.abs(a - x) + Math.abs(b - y)));
+  const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]], costo = new Map([[`${inicio},0`, 0]]), viene = new Map(), cola = [[falta(...inicio), 0, ...inicio, 0]];
   while (cola.length) {
-    let k = 0; for (let i = 1; i < cola.length; i++) if (cola[i][0] < cola[k][0]) k = i;
-    const [c, x, y, d] = cola.splice(k, 1)[0], clave = `${x},${y},${d}`;
-    if (c > costo.get(clave)) continue;
-    const fin = llegadas.get(`${x},${y}`);
-    if (fin && fin[2] === d) {
+    const [, c, x, y, d, fin] = sacar(cola), clave = `${x},${y},${d}`;
+    if (fin) {
       const casillas = []; let q = clave;
       while (q) { const [a, b] = q.split(",").map(Number); casillas.unshift([a, b]); q = viene.get(q); }
       return { casillas, puntos: [[inicio[0] * T, (inicio[1] + .5) * T], ...casillas.map(([a, b]) => [(a + .5) * T, (b + .5) * T]), [fin[0] * T, fin[1] * T]] };
     }
+    if (c > costo.get(clave)) continue;
+    // Puede doblar en la última casilla: así alcanza con una libre entre dos máquinas.
+    const llega = llegadas.get(`${x},${y}`);
+    if (llega && (llega[2] + 2) % 4 !== d) { const t = c + (llega[2] !== d ? GIRO : 0); meter(cola, [t, t, x, y, d, llega]); }
     dirs.forEach(([dx, dy], nd) => {
       if ((nd + 2) % 4 === d) return;
       const nx = x + dx, ny = y + dy, kk = `${nx},${ny}`;
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= FILAS || tapado.has(kk)) return;
-      const nc = c + 1 + (nd !== d ? .8 : 0) + (ocupadas.has(kk) ? 7 : 0), ck = `${kk},${nd}`;
-      if (nc < (costo.get(ck) ?? Infinity)) { costo.set(ck, nc); viene.set(ck, clave); cola.push([nc, nx, ny, nd]); }
+      if (nx < CAMPO.x || ny < CAMPO.y || nx >= CAMPO.X || ny >= CAMPO.Y || tapado.has(kk)) return;
+      const nc = c + 1 + (nd !== d ? GIRO : 0) + (ocupadas.has(kk) ? 7 : 0), ck = `${kk},${nd}`;
+      if (nc < (costo.get(ck) ?? Infinity)) { costo.set(ck, nc); viene.set(ck, clave); meter(cola, [nc + falta(nx, ny), nc, nx, ny, nd]); }
     });
   }
   return null;
@@ -130,7 +150,7 @@ function rutear() {
 }
 // Deshacer y rehacer guardan una foto de la fábrica por cada cambio.
 let hechos = [], deshechos = [], foto = "";
-const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y }) => ({ id, tipo, x, y })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
+const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase }) => ({ id, tipo, x, y, clase })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
 function cambio() { rutear(); const ahora = retrato(); if (ahora !== foto) { hechos.push(foto); deshechos = []; foto = ahora; } guardar(); actualizar(); }
 function deshacer(rehacer = false) {
   const [de, a] = rehacer ? [deshechos, hechos] : [hechos, deshechos];
@@ -166,23 +186,24 @@ async function escuchar(m, url, cuerpo, signal) {
       else if (ev.tipo === "pausa") m.hilo = ev.hilo;
       else if (ev.tipo === "error") m.fallo = tr(ev.mensaje);
     }
-  } catch (e) { if (!signal.aborted) m.fallo = e instanceof TypeError ? tr("Se cortó la conexión con el servidor. Fijate que siga abierto en la terminal") : e.message; }
+  } catch (e) { if (!signal.aborted) m.fallo = e instanceof TypeError ? tr("Se perdió la conexión con el servidor. Comprueba que siga abierto en la terminal") : e.message; }
 }
 
+let ticket = 100; // el último número dado
 function arrancar() {
   const n = actual(); let mensajes = n.mensajes?.map((m) => ({ ...m, texto: tr(m.texto) }));
   if (n.libre) {
     const texto = $("mensaje").value.trim();
     if (!texto && !n.simulado) return $("mensaje").focus();
-    mensajes = texto ? [{ texto }] : Array.from({ length: Number($("cantidad").value) }, () => ({ texto: tr(AZAR[Math.floor(Math.random() * AZAR.length)]) }));
+    mensajes = texto ? [{ texto }] : Array.from({ length: Number($("cantidad").value) }, () => { const m = AZAR[Math.floor(Math.random() * AZAR.length)]; return { ...m, texto: tr(m.texto) }; });
   }
-  if (!cintaDe("entrada", "sale")) return avisar("Primero uní la Entrada con una máquina: arrastrá desde su flecha naranja.");
-  if (cintaDe("entrada", "sale").hasta === "salida") return avisar("Los mensajes irían directo al camión. Poné una máquina en el medio.");
+  if (!cintaDe("entrada", "sale")) return avisar("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
+  if (cintaDe("entrada", "sale").hasta === "salida") return avisar("Los mensajes irían directo al Camión. Coloca una máquina en el medio.");
   elegir(null); herramienta = conectando = null; $("resultado").hidden = true;
   globos = {}; for (const m of maquinas) m.dentro = null;
   for (const c of cintas) c.lleva = [];
-  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo }) => ({ id, tipo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
-  corrida = { control, plano, porSalir: mensajes.map((m) => ({ ...m, ficha: { mensaje: m.texto }, resultados: [], tokens: 0 })), todos: [], reloj: 9, fin: 0 };
+  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase }) => ({ id, tipo, clase })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
+  corrida = { control, plano, porSalir: mensajes.map((m) => ({ ...m, ficha: { ticket: `T-${++ticket}`, cliente: m.cliente ?? "", mensaje: m.texto }, resultados: [], tokens: 0 })), todos: [], reloj: 9, fin: 0 };
   corrida.total = mensajes.length; actualizar();
 }
 function detener() { if (corrida) ultimos = corrida.todos; corrida?.control.abort(); corrida = null; globos = {}; for (const m of maquinas) m.dentro = null; for (const c of cintas) c.lleva = []; flotantes = []; $("decision").hidden = true; elegir(null); actualizar(); }
@@ -195,21 +216,21 @@ function terminar(m, x, y, error) {
   if (error) m.error = error;
   m.listo = true; if (!corrida?.muestra) setTimeout(() => sonar(m.problema ? "mal" : "bien")); m.problema = tr(problema(m, actual()));
   if (corrida?.muestra) return;
-  flotar({ x, y, texto: m.problema ? "✗ " + (m.problema.length > 44 ? tr("Salió mal") : m.problema) : actual().libre ? "Entregado" : "✓ Resuelto", color: m.problema ? "#ff9b87" : "#a5ec86", t: 0 });
+  flotar({ x, y, texto: m.problema ? "✗ " + (m.problema.length > 44 ? tr("Error") : m.problema) : actual().libre ? "Entregado" : "✓ Resuelto", color: m.problema ? "#ff9b87" : "#a5ec86", t: 0 });
   actualizar();
 }
 function avanzar(dt) {
   const c = corrida; c.reloj += dt;
   const primera = cintaDe("entrada", "sale");
   if (c.porSalir.length && c.reloj > 1.5 && !(primera.lleva.at(-1)?.d < SEPARACION)) {
-    const m = c.porSalir.shift(); c.todos.push(m); m.d = 0; primera.lleva.push(m); c.reloj = 0; if (!c.muestra) globos.entrada = { texto: m.texto, t: 0 };
-    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, mensaje: m.texto, simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
+    const m = c.porSalir.shift(); c.todos.push(m); m.d = 0; primera.lleva.push(m); c.reloj = 0; if (!c.muestra) globos.entrada = { titulo: rotulo(m), texto: m.texto, t: 0 };
+    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, ...m.ficha, simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
   }
   for (const ci of cintas) {
     ci.lleva.forEach((m, i) => { m.d = Math.min(i ? ci.lleva[i - 1].d - SEPARACION : ci.via.largo, m.d + VEL * dt); });
     const m = ci.lleva[0], destino = buscar(ci.hasta);
     if (m && m.d >= ci.via.largo - .5) {
-      if (destino.id === "salida") { ci.lleva.shift(); m.entregado = true; if (!c.muestra) globos.salida = { texto: m.ficha.respuesta ?? tr("(sin respuesta)"), t: 0 }; terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
+      if (destino.id === "salida") { ci.lleva.shift(); m.entregado = true; if (!c.muestra) globos.salida = { titulo: rotulo(m), texto: m.ficha.respuesta ?? tr("(sin respuesta)"), t: 0 }; terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
       else if (!destino.dentro) { ci.lleva.shift(); destino.dentro = m; m.t = 0; }
     }
   }
@@ -222,7 +243,7 @@ function avanzar(dt) {
         const { cambios } = m.resultados.shift(), { puerto, tokens, ...datos } = cambios;
         if (datos.reembolsado && m.ficha.respuesta) m.avisoTemprano = true;
         Object.assign(m.ficha, datos); m.tokens += tokens ?? 0; m.puerto = puerto; m.procesado = true;
-        const t = { clasificador: datos.tipo, buscador: datos.pedido ? datos.pedido.producto : "No hay pedido", caja: datos.reembolsado ? tr("Devolvió {}", plata(m.ficha.pedido.precio)) : "Sin pedido, no paga", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita" }[q.tipo];
+        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : "Sin pedido, no paga", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita" }[q.tipo];
         if (!corrida.muestra) { flotar({ x: cx, y: cy, texto: t, color: "#f3e9d8", t: 0 }); sonar(datos.reembolsado ? "caja" : "maquina"); actualizar(); }
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
     } else {
@@ -239,25 +260,28 @@ function cerrar() {
   const caja = $("resultado");
   if (n.libre) {
     const m = todos[0], flojos = todos.filter((x) => x.problema || !x.ficha.respuesta);
-    if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? tr("{} de {} se fueron sin respuesta", flojos.length, todos.length) : tr("Los {} recibieron respuesta", todos.length) }),
-      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Seguir", () => (caja.hidden = true)));
-    else caja.replaceChildren(h("h2", { textContent: m.problema ? "Algo se trabó" : "Esto recibió el cliente" }), h("p", { textContent: m.problema ?? m.ficha.respuesta ?? "Nada. El camión salió vacío: ningún Redactor escribió una respuesta." }), boton("Seguir", () => (caja.hidden = true)));
+    if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? tr("{} de {} quedaron sin respuesta", flojos.length, todos.length) : tr("Los {} recibieron respuesta", todos.length) }),
+      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
+    else caja.replaceChildren(h("h2", { textContent: m.problema ? "El mensaje se detuvo" : "Respuesta al cliente" }), charlas(todos), boton("Continuar", () => (caja.hidden = true)));
   } else if (mal.length) {
-    caja.replaceChildren(h("h2", { textContent: tr(mal.length === 1 ? "{} de {} salió mal" : "{} de {} salieron mal", mal.length, todos.length) }),
-      h("ul", {}, ...mal.map((m) => h("li", {}, h("b", { textContent: m.problema }), `“${m.texto}”`))), boton("Arreglar la fábrica", () => (caja.hidden = true)));
+    caja.replaceChildren(h("h2", { textContent: tr("{} de {} con errores", mal.length, todos.length) }), charlas(mal), boton("Corregir la fábrica", () => (caja.hidden = true)));
   } else {
     pasados = Math.max(pasados, nivel + 1);
-    caja.replaceChildren(h("h2", { textContent: "¡Funciona!" }), h("p", { textContent: n.logro }), h("details", {}, h("summary", { textContent: "Ver qué recibió cada cliente" }), charlas(todos)), boton(nivel === 2 ? "Ir al modo libre" : "Siguiente nivel", () => irA(nivel + 1)));
+    caja.replaceChildren(h("h2", { textContent: "¡Nivel completado!" }), h("p", { textContent: n.logro }), h("details", {}, h("summary", { textContent: "Ver respuestas" }), charlas(todos)), boton(nivel === 2 ? "Ir al modo libre" : "Siguiente nivel", () => irA(nivel + 1)));
     guardar();
   }
   sonar(mal.length ? "mal" : "gane"); ultimos = todos; caja.hidden = false; caja.querySelector("button").focus(); actualizar();
 }
 let ultimos = [];
-// Qué dijo cada cliente y qué recibió.
+// De quién es un caso. En los niveles se sabe qué es; con un mensaje propio, recién cuando pasa por un Clasificador.
+const emisor = (m) => m.cliente || tr("Tú"), clase = (m) => m.es ?? m.ficha?.tipo;
+const rotulo = (m) => [m.ficha.ticket, emisor(m), clase(m) && tr(clase(m))].filter(Boolean).join(", ");
+const caso = (m) => h("div", { className: "caso" }, m.ficha && h("b", { textContent: m.ficha.ticket }), h("span", { textContent: emisor(m) }), h("i", { className: clase(m) ?? "", textContent: clase(m) ?? "sin clasificar" }));
+// Cada caso completo: de quién es, qué dijo y qué recibió.
 const charlas = (ms) => h("ul", { className: "charlas" }, ...ms.map((m) => h("li", { className: m.problema || !m.ficha.respuesta ? "mal" : "" },
-  h("small", { textContent: "El cliente dice" }), h("p", { textContent: m.texto }),
-  m.ficha.respuesta && h("small", { textContent: m.entregado ? "Recibió" : "Respuesta escrita, pero no le llegó" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
-  (m.problema || !m.ficha.respuesta) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor le contestó" }))));
+  caso(m), h("small", { textContent: "El cliente dice" }), h("p", { textContent: m.texto }),
+  m.ficha.respuesta && h("small", { textContent: m.entregado ? "Respuesta recibida" : "Respuesta escrita, sin entregar" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
+  (m.problema || !m.ficha.respuesta) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor escribió una respuesta" }))));
 const boton = (texto, accion, clase = "") => h("div", { className: "fila" }, h("button", { type: "button", textContent: texto, onclick: accion, className: clase }));
 
 /* ---------- Paneles ---------- */
@@ -266,22 +290,22 @@ function avisar(t) { aviso = t; avisoHasta = performance.now() + 5000; actualiza
 function pista() {
   if (performance.now() < avisoHasta) return aviso;
   const n = actual(); if (n.objetivo) return n.objetivo;
-  if (corrida) return "Tocá un mensaje en movimiento para ver qué lleva anotado.";
+  if (corrida) return "Selecciona un mensaje en movimiento para ver su contenido.";
   const r = maquinas.find((m) => m.tipo === "redactor");
-  if (!r) return "Los clientes preguntan y nadie contesta. Apretá 1 (o tocá el Redactor en la barra) y ponelo en el medio del terreno.";
-  if (!cintaDe("entrada", "sale")) return "Arrastrá desde la flecha naranja de la Entrada hasta el Redactor.";
-  if (!cintaDe(r.id, "sale")) return "Ahora, desde la flecha del Redactor hasta el Camión.";
-  return "Lista. Dale a Arrancar.";
+  if (!r) return "Los clientes esperan una respuesta. Presiona 1 o selecciona el Redactor en la barra y colócalo en el centro del terreno.";
+  if (!cintaDe("entrada", "sale")) return "Arrastra desde la flecha naranja de la Entrada hasta el Redactor.";
+  if (!cintaDe(r.id, "sale")) return "Ahora conecta la flecha del Redactor con el Camión.";
+  return "Todo listo. Presiona Iniciar.";
 }
 function ficha(f, soloLlenos = false) {
-  const filas = [["El cliente dice", f.mensaje], ["Tipo", f.tipo], ["Pedido", f.pedido && tr("{}, {}. Entrega: {}", f.pedido.producto, plata(f.pedido.precio), f.pedido.entrega)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Plata devuelta", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"], ["Respuesta", f.respuesta]];
-  return h("dl", { className: "ficha" }, ...filas.filter(([, v]) => v || !soloLlenos).map(([k, v]) => h("div", { className: v ? "" : "falta" }, h("dt", { textContent: k }), h("dd", { textContent: v || "todavía nada" }))));
+  const filas = [["Ticket", f.ticket], ["Cliente", f.cliente || "Tú"], ["El cliente dice", f.mensaje], ["Tipo", f.tipo], ...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"], ["Respuesta", f.respuesta]];
+  return h("dl", { className: "ficha" }, ...filas.filter(([, v]) => v || !soloLlenos).map(([k, v]) => h("div", { className: v ? "" : "falta" }, h("dt", { textContent: k }), h("dd", { textContent: v || "sin datos" }))));
 }
 function elegir(x) { elegida = x; pintarTarjeta(); }
 function pintarTarjeta() {
   const t = $("tarjeta"), x = elegida; t.hidden = !x || !!x.tipo; if (t.hidden) return;
   const editable = !corrida;
-  if (x.ficha) t.replaceChildren(h("h2", { textContent: "Lo que lleva este mensaje" }), ficha(x.ficha));
+  if (x.ficha) t.replaceChildren(h("h2", { textContent: "Contenido del mensaje" }), ficha(x.ficha));
   else t.replaceChildren(h("h2", { textContent: "Cinta" }), h("p", { textContent: tr("De {} a {}.", nombre(buscar(x.desde).tipo), nombre(buscar(x.hasta).tipo)) }), editable && h("button", { type: "button", textContent: "Quitar cinta", onclick: () => borrarElegida() }) || "");
 }
 
@@ -289,45 +313,55 @@ function pintarTarjeta() {
 let abierta = null, huella = "", pintada = 0;
 function estadoDe(m) {
   if (corrida) {
-    const d = m.dentro; if (!d) return ["espera", m.id === "salida" ? "Esperando respuestas" : m.id === "entrada" ? (corrida.porSalir.length ? "Mandando mensajes" : "No quedan mensajes") : "Esperando mensajes"];
-    return d.procesado ? ["espera", "Terminó: espera lugar en la cinta"] : m.tipo === "persona" && d.hilo ? ["espera", "Espera tu decisión"] : ["bien", "Trabajando"];
+    const d = m.dentro; if (!d) return ["espera", m.id === "salida" ? "Esperando respuestas" : m.id === "entrada" ? (corrida.porSalir.length ? "Enviando mensajes" : "No quedan mensajes") : "Esperando mensajes"];
+    return d.procesado ? ["espera", "Listo: espera espacio en la cinta"] : m.tipo === "persona" && d.hilo ? ["espera", "Esperando tu decisión"] : ["bien", "Trabajando"];
   }
-  if (m.id !== "entrada" && !cintas.some((c) => c.hasta === m.id)) return ["mal", "No le llega ninguna cinta"];
+  if (m.id !== "entrada" && !cintas.some((c) => c.hasta === m.id)) return ["mal", "Sin cinta de entrada"];
   const sueltas = TIPOS[m.tipo].puertos.filter((p) => !cintaDe(m.id, p));
-  if (sueltas.length) return ["mal", PUERTO[sueltas[0]] ? tr("Falta conectar: {}", sueltas.map((p) => `«${tr(PUERTO[p])}»`).join(tr(" y "))) : "Falta conectar su salida"];
+  if (sueltas.length) return ["mal", PUERTO[sueltas[0]] ? tr("Falta conectar: {}", sueltas.map((p) => `«${tr(PUERTO[p])}»`).join(tr(" y "))) : "Falta conectar la salida"];
   return ["bien", "Lista para trabajar"];
 }
+function abrirFicha(m) {
+  huella = ""; const x = cosa(m);
+  $("v-nombre").textContent = nombreDe(m); $("v-que").textContent = tr(x.que); $("v-receta").replaceChildren(receta(x)); $("v-ojo").textContent = tr(x.ojo);
+}
 function abrirVentana(m) {
-  sinCartel(); elegir(m); abierta = m; huella = ""; const x = COSAS[m.tipo];
-  $("v-nombre").textContent = tr(x.nombre); $("v-que").textContent = tr(x.que); $("v-receta").replaceChildren(receta(x)); $("v-ojo").textContent = tr(x.ojo);
-  vigilar(); $("ventana").showModal(); sonar("boton");
+  sinCartel(); elegir(m); abierta = m; abrirFicha(m); vigilar(); $("ventana").showModal(); sonar("boton");
+}
+// El Buscador: acá se elige qué busca.
+function pintarClases(m) {
+  const v = $("v-clases"); v.hidden = m.tipo !== "buscador"; if (v.hidden) return;
+  v.lastElementChild.replaceChildren(...Object.entries(CLASES).map(([id, c]) => {
+    const b = h("button", { type: "button", disabled: !!corrida, onclick: () => { m.clase = id; cambio(); abrirFicha(m); vigilar(); v.querySelector("[aria-pressed=true]").focus(); } }, iconoDato(c.da[0], 30), tr(c.clase));
+    b.setAttribute("aria-pressed", m.clase === id); return b;
+  }));
 }
 // La Entrada muestra qué dicen los clientes y de dónde salen; el Camión, qué recibió cada uno.
 function pintarMensajes(m) {
   const v = $("v-mensajes"), n = actual(), todos = corrida?.todos ?? ultimos; v.hidden = m.id !== "entrada" && m.id !== "salida"; if (v.hidden) return;
   if (m.id === "salida") {
     const ms = todos.filter((x) => x.entregado).reverse();
-    return v.replaceChildren(h("h4", { textContent: "Lo que entregó" }), h("p", { className: "suave", textContent: !ms.length ? "Todavía nada. Arrancá la fábrica y acá vas a leer cada respuesta." : simulada() ? "La IA es simulada: las respuestas ya están escritas. La última va primero." : "La última va primero." }), ms.length ? charlas(ms) : "");
+    return v.replaceChildren(h("h4", { textContent: "Entregas" }), h("p", { className: "suave", textContent: !ms.length ? "Sin entregas. Inicia la fábrica para ver las respuestas." : simulada() ? "IA simulada: las respuestas son fijas. Las más recientes aparecen primero." : "Las más recientes aparecen primero." }), ms.length ? charlas(ms) : "");
   }
-  const pendientes = corrida?.porSalir ?? (todos.length ? [] : (n.mensajes ?? []).map((x) => ({ texto: tr(x.texto) })));
-  const fila = (texto, sale) => h("li", { className: sale ? "" : "espera" }, h("p", { textContent: texto }), h("small", { textContent: sale ? "Ya entró" : "Por entrar" }));
-  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.simulado ? "Son inventados. Escribí tu propio mensaje abajo, al lado de la barra, o dejalo vacío y el juego elige al azar entre unos ya escritos." : n.libre ? "Acá el cliente sos vos: escribí el mensaje abajo, al lado de la barra." : "Son inventados, y en este nivel son siempre los mismos." }),
-    todos.length + pendientes.length ? h("ul", { className: "charlas" }, ...todos.map((x) => fila(x.texto, true)), ...pendientes.map((x) => fila(x.texto, false))) : "");
+  const pendientes = corrida?.porSalir ?? (todos.length ? [] : (n.mensajes ?? []).map((x) => ({ ...x, texto: tr(x.texto) })));
+  const fila = (x, sale) => h("li", { className: sale ? "" : "espera" }, caso(x), h("p", { textContent: x.texto }), h("small", { textContent: sale ? "En la fábrica" : "En espera" }));
+  v.replaceChildren(h("h4", { textContent: "Los clientes" }), h("p", { className: "suave", textContent: n.simulado ? "Clientes ficticios. Escribe tu propio mensaje junto a la barra, o déjalo vacío para recibir mensajes al azar." : n.libre ? "En este modo, tú eres el cliente: escribe el mensaje junto a la barra." : "Clientes ficticios. En este nivel, los mensajes son siempre los mismos." }),
+    todos.length + pendientes.length ? h("ul", { className: "charlas" }, ...todos.map((x) => fila(x, true)), ...pendientes.map((x) => fila(x, false))) : "");
 }
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
 function vigilar() {
   const m = abierta; if (!m) return;
   if (corrida && maquinas.some((q) => q.tipo === "persona" && q.dentro?.hilo)) return $("ventana").close(); // hay una decisión esperando
-  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
+  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
   if (nueva !== huella) {
     huella = nueva; pintarEstado($("v-estado"), estado);
-    const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombre(v.tipo)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
+    const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombreDe(v)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
     const vienen = cintas.filter((c) => c.hasta === m.id);
     $("v-cintas").replaceChildren(...[
       m.id !== "entrada" && h("div", {}, h("dt", { textContent: "Recibe de" }), h("dd", {}, ...(vienen.length ? vienen.map((c) => vecino(c.desde)) : [falta()]))),
-      ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Manda a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
+      ...TIPOS[m.tipo].puertos.map((p) => { const c = cintaDe(m.id, p); return h("div", {}, h("dt", { textContent: PUERTO[p] ? tr("Salida «{}»", tr(PUERTO[p])) : "Envía a" }), h("dd", {}, c ? vecino(c.hasta) : falta())); }),
     ].filter(Boolean));
-    pintarMensajes(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Adentro ahora" }), ficha(m.dentro.ficha, true));
+    pintarMensajes(m); pintarClases(m); $("v-dentro").hidden = !m.dentro; if (m.dentro) $("v-dentro").replaceChildren(h("h4", { textContent: "Procesando" }), ficha(m.dentro.ficha, true));
     $("v-quitar").hidden = !!corrida || !TIPOS[m.tipo].min; pintada = 0;
   }
   if (pintada && (!trabaja || opciones.calma)) return;
@@ -346,14 +380,14 @@ function pintarDecision() {
   const d = $("decision"); d.hidden = !m; if (!m) return;
   sonar("llamar");
   const responder = (aprobado) => { const hilo = m.hilo; if (!hilo) return; m.hilo = null; escuchar(m, "/api/decidir", { hilo, aprobado }, corrida.control.signal); };
-  const p = m.ficha.pedido;
-  d.replaceChildren(h("h2", { textContent: "¿Le devolvemos la plata?" }), h("blockquote", { textContent: `“${m.texto}”` }),
-    h("p", { className: "dato", textContent: p ? tr("{}, {}. Entrega: {}", p.producto, plata(p.precio), p.entrega) + "." : "No hay datos del pedido: nadie lo buscó antes de llegar acá." }),
+  const datos = Object.values(HALLAZGO).map((b) => [b.titulo, hallado(m.ficha, b)]).filter(([, v]) => v);
+  d.replaceChildren(h("h2", { textContent: "¿Aprobar la devolución?" }), caso(m), h("blockquote", { textContent: `“${m.texto}”` }),
+    ...(datos.length ? datos.map(([k, v]) => h("p", { className: "dato", textContent: `${tr(k)}: ${v}.` })) : [h("p", { className: "dato", textContent: "Sin datos del caso: ningún Buscador lo consultó antes." })]),
     h("div", { className: "fila" }, h("button", { type: "button", className: "si", textContent: "Aprobar", onclick: () => responder(true) }), h("button", { type: "button", className: "no", textContent: "Rechazar", onclick: () => responder(false) })));
 }
 function codigo() {
   const ms = maquinas.filter((m) => TIPOS[m.tipo].min), q = (id) => (id === "salida" ? "END" : id === "entrada" ? "START" : `"${id}"`), l = ["fabrica = StateGraph(Ficha)", "", "# máquinas"];
-  for (const m of ms) l.push(`fabrica.add_node("${m.id}", ${m.tipo})`);
+  for (const m of ms) l.push(`fabrica.add_node("${m.id}", ${cosa(m).funcion ?? m.tipo})`);
   l.push("", "# cintas");
   for (const m of [buscar("entrada"), ...ms]) {
     const cs = cintas.filter((c) => c.desde === m.id); if (!cs.length) continue;
@@ -370,42 +404,85 @@ function actualizar() {
   $("objetivo").textContent = tr(pista());
   const todos = corrida?.todos ?? ultimos, listos = todos.filter((m) => m.listo);
   $("niveles").hidden = !!n.simulado; $("costo").parentElement.hidden = !!n.simulado; $("cuantos").hidden = !n.simulado;
-  $("mensaje").placeholder = tr(n.simulado ? "Escribí un mensaje, o dejalo vacío para clientes al azar" : "Escribí como si fueras un cliente");
+  $("mensaje").placeholder = tr(n.simulado ? "Escribe un mensaje o déjalo vacío para mensajes al azar" : "Escribe un mensaje de cliente");
   $("entregados").parentElement.hidden = !!n.libre;
   $("entregados").textContent = `${listos.filter((m) => !m.problema).length}/${n.mensajes?.length ?? 1}`;
   const tokens = todos.length ? Math.round(todos.reduce((s, m) => s + m.tokens, 0) / todos.length) : 0;
   $("costo").textContent = simulada() ? tr("Simulada") : tokens.toLocaleString(lugarNumeros());
-  $("costo").nextElementSibling.textContent = tr(simulada() ? "IA, no gasta nada" : "tokens de IA por cliente");
+  $("costo").nextElementSibling.textContent = tr(simulada() ? "IA sin costo" : "tokens de IA por cliente");
   $("en-mano").hidden = !herramienta; $("en-mano").firstChild.textContent = herramienta ? tr("{} en la mano", nombre(herramienta)) : "";
   for (const b of $("barra").children) { const hay = n.maquinas.includes(b.dataset.tipo); b.classList.toggle("vacia", !hay); b.disabled = !!corrida || !hay; b.setAttribute("aria-pressed", hay && herramienta === b.dataset.tipo); }
   $("propio").hidden = !n.libre;
-  $("arrancar").textContent = tr(corrida ? "Parar" : n.libre ? "Mandar" : "Arrancar"); $("arrancar").classList.toggle("parar", !!corrida);
+  $("arrancar").textContent = tr(corrida ? "Detener" : n.libre ? "Enviar" : "Iniciar"); $("arrancar").classList.toggle("parar", !!corrida);
   $("codigo").querySelector("pre").textContent = codigo();
   pintarTarjeta();
 }
 
 /* ---------- Dibujar ---------- */
-const lienzo = $("lienzo"), g = lienzo.getContext("2d"), fondo = $("fondo"), gf = fondo.getContext("2d", { alpha: false }), piso = suelo(COLS * T * 2, FILAS * T * 3);
+const lienzo = $("lienzo"), g = lienzo.getContext("2d"), fondo = $("fondo"), gf = fondo.getContext("2d", { alpha: false }), piso = suelo(2176, 1536);
 let firma = "";
 const quietas = new Map();
-let vista = { k: 1, x: 0, y: 0 };
+let vista = { k: 1, d: 1, x: 0, y: 0, ancho: 0, alto: 0 };
 function medir() {
   const r = lienzo.getBoundingClientRect(), d = devicePixelRatio || 1; for (const c of [lienzo, fondo]) { c.width = r.width * d; c.height = r.height * d; }
   firma = ""; quietas.clear(); ultimoCuadro = 0;
   // La barra flota sobre el terreno: la parte donde se construye queda siempre por encima de ella.
   const abajo = document.querySelector("footer").getBoundingClientRect().height, alto = r.height - abajo; $("mundo").style.setProperty("--abajo", `${abajo}px`);
-  const k = Math.min(r.width / (COLS * T), alto / (FILAS * T)); vista = { k, d, x: (r.width - COLS * T * k) / 2, y: (alto - FILAS * T * k) / 2 };
+  vista = { ...vista, d, ancho: r.width, alto };
+  if (camara.auto) centrar(); else mover(0, 0);
 }
+
+/* ---------- Cámara ---------- */
+// `x` e `y` son el punto del terreno que está en el centro. Mientras `auto`, encuadra sola la fábrica.
+const camara = { x: 0, y: 0, k: 1, auto: true };
+function enfocarCamara() {
+  const { ancho, alto } = vista, { k } = camara;
+  vista = { ...vista, k, x: ancho / 2 - camara.x * k, y: alto / 2 - camara.y * k };
+  if (mouse.x !== -99999 && ultimoPuntero) ubicar(ultimoPuntero);
+}
+function centrar() {
+  if (!vista.ancho) return;
+  // Lo que se ve al empezar, o más si la fábrica creció hacia afuera. A la derecha sobra lugar para los botones de la cámara.
+  const x = Math.min(0, ...maquinas.map((m) => m.x - 1)), y = Math.min(0, ...maquinas.map((m) => m.y - 1)), X = Math.max(COLS, ...maquinas.map((m) => (m.x + 4 > COLS ? m.x + 8 : 0))), Y = Math.max(FILAS, ...maquinas.map((m) => m.y + 5));
+  Object.assign(camara, { auto: true, x: (x + X) / 2 * T, y: (y + Y) / 2 * T, k: Math.min(vista.ancho / ((X - x) * T), vista.alto / ((Y - y) * T)) });
+  enfocarCamara();
+}
+const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+// Desplaza la cámara en píxeles de pantalla.
+function mover(dx, dy) {
+  camara.auto = false; camara.x = limitar(camara.x + dx / camara.k, CAMPO.x * T, CAMPO.X * T); camara.y = limitar(camara.y + dy / camara.k, CAMPO.y * T, CAMPO.Y * T);
+  encima = null; sinCartel(); enfocarCamara();
+}
+// Acerca o aleja sin que se mueva el punto que está bajo (px, py).
+function acercar(veces, px = vista.ancho / 2, py = vista.alto / 2) {
+  const base = Math.min(vista.ancho / (COLS * T), vista.alto / (FILAS * T)), k = limitar(camara.k * veces, base / 2.5, Math.max(2, base * 2)), x = (px - vista.x) / camara.k, y = (py - vista.y) / camara.k;
+  Object.assign(camara, { k, x: x - (px - vista.ancho / 2) / k, y: y - (py - vista.alto / 2) / k }); mover(0, 0);
+}
+const FLECHAS = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+const apretadas = new Set();
+function caminar(dt) { if (modo === "menu") return; let x = 0, y = 0; for (const t of apretadas) { x += FLECHAS[t][0]; y += FLECHAS[t][1]; } if (x || y) mover(x * 620 * dt, y * 620 * dt); }
+
 function pintarFondo(grilla) {
-  const { k, d, x, y } = vista; gf.setTransform(d * k, 0, 0, d * k, d * x, d * y);
-  // En pantallas altas el terreno sigue espejado hacia arriba y hacia abajo, sin que se note la unión.
-  const H = FILAS * T * 3, cerca = Math.floor((-y / k + FILAS * T) / H), lejos = Math.floor(((fondo.height / d - y) / k + FILAS * T) / H);
-  for (let i = cerca; i <= lejos; i++) { gf.save(); gf.translate(-COLS * T / 2, -FILAS * T + i * H); if (i % 2) { gf.translate(0, H); gf.scale(1, -1); } gf.drawImage(piso, 0, 0); gf.restore(); }
-  if (grilla) { gf.strokeStyle = "rgba(255,240,210,.13)"; gf.lineWidth = 1; gf.beginPath(); for (let i = 1; i <= COLS; i++) { gf.moveTo(i * T, T); gf.lineTo(i * T, FILAS * T); } for (let j = 1; j <= FILAS; j++) { gf.moveTo(T, j * T); gf.lineTo(COLS * T, j * T); } gf.stroke(); }
+  const { k, d, x, y, ancho } = vista, e = d * k, W = piso.width, H = piso.height; gf.setTransform(e, 0, 0, e, d * x, d * y);
+  // El mismo terreno, espejado para cada lado, sin que se note la unión.
+  const x0 = -x / k, y0 = -y / k, x1 = (ancho - x) / k, y1 = (fondo.height / d - y) / k;
+  for (let i = Math.floor((x0 + COLS * T / 2) / W); i * W - COLS * T / 2 < x1; i++) for (let j = Math.floor((y0 + FILAS * T) / H); j * H - FILAS * T < y1; j++) {
+    gf.save(); gf.translate(i * W - COLS * T / 2, j * H - FILAS * T); if (i % 2) { gf.translate(W, 0); gf.scale(-1, 1); } if (j % 2) { gf.translate(0, H); gf.scale(1, -1); } gf.drawImage(piso, 0, 0); gf.restore();
+  }
+  const a = (CAMPO.x + 1) * T, b = (CAMPO.y + 1) * T, A = (CAMPO.X - 1) * T, B = (CAMPO.Y - 1) * T;
+  // Afuera del campo se ve oscuro: ahí no se construye.
+  gf.fillStyle = "rgba(20,16,12,.6)"; gf.beginPath(); gf.rect(x0 - 9, y0 - 9, x1 - x0 + 18, y1 - y0 + 18); gf.rect(a, b, A - a, B - b); gf.fill("evenodd");
+  if (grilla) {
+    gf.strokeStyle = "rgba(255,240,210,.13)"; gf.lineWidth = 1 / Math.min(1, k); gf.beginPath();
+    for (let i = Math.max(a, Math.ceil(x0 / T) * T); i <= Math.min(A, x1); i += T) { gf.moveTo(i, Math.max(b, y0)); gf.lineTo(i, Math.min(B, y1)); }
+    for (let j = Math.max(b, Math.ceil(y0 / T) * T); j <= Math.min(B, y1); j += T) { gf.moveTo(Math.max(a, x0), j); gf.lineTo(Math.min(A, x1), j); } gf.stroke();
+  }
   for (const c of cintas) cintaBase(gf, c.via, c === elegida ? "elegida" : "");
 }
 // Una máquina parada es siempre igual: se dibuja una vez y se reutiliza.
+let escala = 0;
 function quieta(tipo) {
+  if (escala !== vista.k * vista.d) { escala = vista.k * vista.d; quietas.clear(); }
   if (!quietas.has(tipo)) {
     const e = vista.k * vista.d, c = h("canvas", { width: Math.ceil(108 * e), height: Math.ceil(108 * e) }), q = c.getContext("2d");
     q.scale(e, e); dibujarMaquina(q, tipo, 4, 4, 0, false); quietas.set(tipo, c);
@@ -416,7 +493,7 @@ function dibujar() {
   const { k, d, x, y } = vista; g.setTransform(d * k, 0, 0, d * k, d * x, d * y);
   g.clearRect(-x / k, -y / k, lienzo.width / (d * k), lienzo.height / (d * k));
   const enMano = herramienta && !corrida, grilla = enMano || !!arrastre?.movio;
-  const nueva = JSON.stringify([grilla, cintas.map((c) => [c.desde, c.puerto, c.hasta, c === elegida, c.via.largo, c.via.puntos[0], c.via.puntos.at(-1)])]);
+  const nueva = JSON.stringify([grilla, k, x, y, cintas.map((c) => [c.desde, c.puerto, c.hasta, c === elegida, c.via.largo, c.via.puntos[0], c.via.puntos.at(-1)])]);
   if (nueva !== firma) { firma = nueva; pintarFondo(grilla); }
   const avance = opciones.calma ? 0 : tiempo * (corrida ? VEL * velocidad : 16);
   flechas(g, cintas.map((c) => c.via), avance);
@@ -431,22 +508,27 @@ function dibujar() {
     const X = m.x * T, Y = m.y * T;
     if (m.dentro && !m.dentro.procesado) dibujarMaquina(g, m.tipo, X, Y, opciones.calma ? .3 : tiempo, true);
     else g.drawImage(quieta(m.tipo), X - 4, Y - 4, 108, 108);
+    if (m.clase) { g.save(); g.translate(m.x * T + 66, m.y * T - 4); g.scale(.85, .85); dato(g, CLASES[m.clase].da[0]); g.restore(); }
     if (m === elegida) { g.strokeStyle = "#ffa024"; g.lineWidth = 3; g.strokeRect(X - 3, Y - 3, 102, 102); }
-    cartel(g, nombre(m.tipo), X + 48, Y + 110);
     for (const p of TIPOS[m.tipo].puertos) {
       const { x: px, y: py } = posPuerto(m, p), suelto = !cintaDe(m.id, p), late = suelto && !corrida && !opciones.calma ? 1 + Math.sin(tiempo * 5) * .14 : 1;
       if (suelto || !corrida) {
         g.save(); g.translate(px + 4, py); g.scale(late, late); g.fillStyle = "#241a0c"; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = suelto ? "#ffa024" : "#8d867a"; g.beginPath(); g.arc(0, 0, 10.5, 0, 7); g.fill();
         g.strokeStyle = "#241a0c"; g.lineWidth = 3; g.beginPath(); g.moveTo(-2.5, -5); g.lineTo(3, 0); g.lineTo(-2.5, 5); g.stroke(); g.restore();
       }
-      if (PUERTO[p]) cartel(g, tr(PUERTO[p]), px + 20, py + (TIPOS[m.tipo].puertos.indexOf(p) ? 25 : -25), { px: 13 });
     }
   }
+  // Los nombres van después de todas las máquinas, para que ninguna los tape.
+  for (const m of maquinas) {
+    cartel(g, m.clase ? tr(CLASES[m.clase].clase) : nombre(m.tipo), m.x * T + 48, m.y * T + 110);
+    for (const p of TIPOS[m.tipo].puertos) if (PUERTO[p]) { const q = posPuerto(m, p); cartel(g, tr(PUERTO[p]), q.x + 20, q.y + (TIPOS[m.tipo].puertos.indexOf(p) ? 25 : -25), { px: 13 }); }
+  }
   if (quitando) { const { x: a, y: b } = quitando.en; g.fillStyle = "#171513"; g.fillRect(a - 32, b - 30, 64, 11); g.fillStyle = "#ff7a62"; g.fillRect(a - 30, b - 28, 60 * Math.min(1, quitando.t / .4), 7); }
-  if (enMano && mouse.x > 0 && !sobreMaquina(mouse.x, mouse.y) && !puertoCerca()) { const [a, b] = casilla(), ok = entra(a, b); g.globalAlpha = .65; dibujarMaquina(g, herramienta, a * T, b * T, tiempo, false); g.globalAlpha = 1; g.fillStyle = ok ? "rgba(124,207,91,.28)" : "rgba(255,80,50,.4)"; g.fillRect(a * T, b * T, 96, 96); }
-  for (const f of flotantes) { g.globalAlpha = Math.min(1, (2.4 - f.t) * 2); cartel(g, f.texto, Math.min(COLS * T - 130, Math.max(130, f.x)), f.y - f.t * 13, { color: f.color, px: 16 }); g.globalAlpha = 1; }
+  if (enMano && mouse.x !== -99999 && !sobreMaquina(mouse.x, mouse.y) && !puertoCerca()) { const [a, b] = casilla(), ok = entra(a, b); g.globalAlpha = .65; dibujarMaquina(g, herramienta, a * T, b * T, tiempo, false); g.globalAlpha = 1; g.fillStyle = ok ? "rgba(124,207,91,.28)" : "rgba(255,80,50,.4)"; g.fillRect(a * T, b * T, 96, 96); }
+  const izquierda = -x / k + 8, derecha = (vista.ancho - x) / k - 8, seVe = (a) => a > izquierda && a < derecha;
+  for (const f of flotantes) { g.globalAlpha = Math.min(1, (2.4 - f.t) * 2); cartel(g, f.texto, seVe(f.x) ? limitar(f.x, izquierda + 130, derecha - 130) : f.x, f.y - f.t * 13, { color: f.color, px: 16 }); g.globalAlpha = 1; }
   const e = Math.min(2, Math.max(1, .8 / k));
-  for (const [id, o] of Object.entries(globos)) { const m = buscar(id); g.globalAlpha = Math.min(1, (5 - o.t) * 2); globo(g, o.texto, (m.x + 1.5) * T, m.y * T + 126, { color: id === "entrada" ? "#f0d9ab" : "#c9ecb4", izquierda: 8, derecha: COLS * T - 8, e }); g.globalAlpha = 1; }
+  for (const [id, o] of Object.entries(globos)) { const m = buscar(id); if (!seVe((m.x + 1.5) * T)) continue; g.globalAlpha = Math.min(1, (5 - o.t) * 2); globo(g, o.texto, (m.x + 1.5) * T, m.y * T + 126, { color: id === "entrada" ? "#f0d9ab" : "#c9ecb4", izquierda, derecha, titulo: o.titulo, e }); g.globalAlpha = 1; }
 }
 function anillo(p) { g.strokeStyle = "#ffa024"; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 21, 0, 7); g.stroke(); }
 const casilla = () => [Math.round(mouse.x / T - 1.5), Math.round(mouse.y / T - 1.5)];
@@ -455,7 +537,7 @@ let antes = performance.now();
 function simular() {
   const ahora = performance.now(); let dt = Math.min(2, (ahora - antes) / 1000); antes = ahora;
   for (; dt > 0; dt -= .05) {
-    const p = Math.min(.05, dt); tiempo += p; seguirQuitando(p);
+    const p = Math.min(.05, dt); tiempo += p; seguirQuitando(p); caminar(p);
     if (corrida) avanzar(p * velocidad);
     flotantes = flotantes.filter((f) => (f.t += p) < 2.4); for (const id in globos) if ((globos[id].t += p) >= 5) delete globos[id];
   }
@@ -471,7 +553,8 @@ function cuadro(t) {
 setInterval(() => { if (performance.now() - antes > 300) simular(); }, 250);
 
 /* ---------- Mouse, dedo y teclado ---------- */
-function ubicar(e) { const r = lienzo.getBoundingClientRect(); mouse = { x: (e.clientX - r.left - vista.x) / vista.k, y: (e.clientY - r.top - vista.y) / vista.k }; }
+let ultimoPuntero = null;
+function ubicar(e) { ultimoPuntero = { clientX: e.clientX, clientY: e.clientY }; const r = lienzo.getBoundingClientRect(); mouse = { x: (e.clientX - r.left - vista.x) / vista.k, y: (e.clientY - r.top - vista.y) / vista.k }; }
 function puertoCerca() {
   const alcance = Math.max(19, 20 / vista.k);
   for (const m of maquinas) for (const p of TIPOS[m.tipo].puertos) { const q = posPuerto(m, p); if (Math.hypot(q.x + 4 - mouse.x, q.y - mouse.y) < alcance) return { m, puerto: p }; }
@@ -483,7 +566,7 @@ let quitando = null;
 function empezarAQuitar() {
   const m = sobreMaquina(mouse.x, mouse.y), x = m ?? cintaCerca();
   if (!x) return tomar(null);
-  if (corrida) return avisar("Pará la fábrica para quitar cosas.");
+  if (corrida) return avisar("Detén la fábrica para quitar objetos.");
   if (m && !TIPOS[m.tipo].min) return avisar("La Entrada y el Camión no se pueden quitar.");
   sinCartel(); elegir(x); quitando = { x, t: 0, en: { ...mouse } };
 }
@@ -492,35 +575,60 @@ function seguirQuitando(p) {
   if (Math.hypot(mouse.x - quitando.en.x, mouse.y - quitando.en.y) > 40) { quitando = null; return; }
   if ((quitando.t += p) >= .4) { quitando = null; encima = null; borrarElegida(); }
 }
+// Arrastrar el terreno lo desplaza. Con dos dedos, además, acerca y aleja.
+let paneo = null; const dedos = new Map();
+function pellizcar() {
+  const [a, b] = [...dedos.values()], r = lienzo.getBoundingClientRect(), ahora = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top, l: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  if (paneo?.l) { mover(paneo.x - ahora.x, paneo.y - ahora.y); acercar(ahora.l / paneo.l, ahora.x, ahora.y); }
+  paneo = ahora;
+}
+lienzo.addEventListener("wheel", (e) => {
+  e.preventDefault(); if (modo === "menu") return; ubicar(e);
+  const r = lienzo.getBoundingClientRect(), paso = e.deltaY * (e.deltaMode ? 30 : 1); // algunos mouse miden en renglones
+  acercar(Math.exp(-limitar(paso, -150, 150) * (e.ctrlKey ? .01 : .0016)), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
 let porAbrir = null; // máquina tocada: si no la arrastran, se abre su ventana
 lienzo.onpointerdown = (e) => {
   porAbrir = null; sinCartel();
   if (modo === "menu") return; ubicar(e);
+  if (e.pointerType === "touch") {
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (dedos.size === 2) { if (arrastre?.movio) cambio(); arrastre = conectando = paneo = null; lienzo.setPointerCapture(e.pointerId); return pellizcar(); }
+    if (dedos.size > 2) return;
+  }
+  if (e.button === 1) { e.preventDefault(); lienzo.setPointerCapture(e.pointerId); paneo = { x: e.clientX, y: e.clientY }; return; }
   if (e.button === 2) { lienzo.setPointerCapture(e.pointerId); return empezarAQuitar(); }
   if (e.button) return; lienzo.setPointerCapture(e.pointerId); $("resultado").hidden = true;
-  if (corrida) { const m = sobreMaquina(mouse.x, mouse.y); const s = mensajeCerca(); if (!s) porAbrir = m; return elegir(s ?? null); }
+  if (corrida) { const m = sobreMaquina(mouse.x, mouse.y); const s = mensajeCerca(); if (!s) porAbrir = m; if (!s && !m) paneo = { x: e.clientX, y: e.clientY }; return elegir(s ?? null); }
   // Con una máquina en la mano, tocar otra máquina o una flecha sigue funcionando.
   const p = puertoCerca(), m = sobreMaquina(mouse.x, mouse.y);
   if (herramienta && !p && !m) {
     const [x, y] = casilla();
-    if (!entra(x, y)) return avisar("Ahí no entra. Dejá una casilla libre alrededor de cada máquina.");
-    maquinas.push({ id: `${herramienta}${numero++}`, tipo: herramienta, x, y }); if (e.pointerType !== "mouse") herramienta = null; sonar("poner"); return cambio();
+    if (!entra(x, y)) return avisar("No hay espacio. Deja una casilla libre alrededor de cada máquina.");
+    maquinas.push({ id: `${herramienta}${numero++}`, tipo: herramienta, x, y, clase: herramienta === "buscador" ? claseEnMano : undefined }); if (e.pointerType !== "mouse") herramienta = null; sonar("poner"); return cambio();
   }
   if (herramienta) tomar(null);
   if (conectando) { if (m) unir(conectando.m, conectando.puerto, m); conectando = null; return; }
   if (p) { elegir(null); conectando = { ...p, x: mouse.x, y: mouse.y }; return; }
-  if (m) { elegir(m); porAbrir = m; if (TIPOS[m.tipo].min) arrastre = { m, dx: mouse.x - m.x * T, dy: mouse.y - m.y * T, x: mouse.x, y: mouse.y }; return; }
-  elegir(cintaCerca() ?? null);
+  if (m) { elegir(m); porAbrir = m; arrastre = { m, dx: mouse.x - m.x * T, dy: mouse.y - m.y * T, x: mouse.x, y: mouse.y }; return; }
+  elegir(cintaCerca() ?? null); paneo = { x: e.clientX, y: e.clientY };
 };
 lienzo.onclick = (e) => { const m = porAbrir; porAbrir = null; if (m) e.altKey ? (elegir(null), abrirEnciclopedia(m.tipo)) : abrirVentana(m); };
 let encima = null;
 function mirar(e) {
   const m = modo !== "menu" && e.pointerType === "mouse" && !e.buttons && !herramienta && !conectando && !mensajeCerca() && sobreMaquina(mouse.x, mouse.y) || null;
   if (m === encima) return; encima = m; sinCartel();
-  if (m) mostrarCartel(() => { const r = lienzo.getBoundingClientRect(), x = r.left + vista.x + m.x * T * vista.k, l = 96 * vista.k; return { left: x, right: x + l, width: l, top: r.top + vista.y + m.y * T * vista.k }; }, m.tipo, { estado: () => estadoDe(m), pie: "Clic para abrirla" }, 350);
+  if (m) mostrarCartel(() => { const r = lienzo.getBoundingClientRect(), x = r.left + vista.x + m.x * T * vista.k, l = 96 * vista.k; return { left: x, right: x + l, width: l, top: r.top + vista.y + m.y * T * vista.k }; }, m.tipo, { clase: m.clase, estado: () => estadoDe(m), pie: m.clase ? "Clic para elegir qué busca" : "Clic para abrir" }, 350);
 }
 lienzo.onpointermove = (e) => {
-  ubicar(e); mirar(e);
+  ubicar(e);
+  if (dedos.has(e.pointerId)) dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (dedos.size > 1) return pellizcar();
+  if (paneo) {
+    const dx = paneo.x - e.clientX, dy = paneo.y - e.clientY; if (!paneo.movio && Math.hypot(dx, dy) < 5) return;
+    mover(dx, dy); paneo = { x: e.clientX, y: e.clientY, movio: true }; lienzo.style.cursor = "grabbing"; return;
+  }
+  mirar(e);
   if (arrastre) {
     if (!arrastre.movio && Math.hypot(mouse.x - arrastre.x, mouse.y - arrastre.y) < 8) return;
     arrastre.movio = true; porAbrir = null; const x = Math.round((mouse.x - arrastre.dx) / T), y = Math.round((mouse.y - arrastre.dy) / T), m = arrastre.m;
@@ -529,13 +637,15 @@ lienzo.onpointermove = (e) => {
   lienzo.style.cursor = herramienta || conectando ? "crosshair" : (corrida ? mensajeCerca() : puertoCerca()) || sobreMaquina(mouse.x, mouse.y) ? "pointer" : "default";
 };
 lienzo.onpointerup = (e) => {
+  if (dedos.delete(e.pointerId) && dedos.size) { paneo = null; return; }
+  if (paneo) { paneo = null; lienzo.style.cursor = "default"; return; }
   if (e.button === 2) { quitando = null; return; }
   ubicar(e); if (arrastre?.movio) cambio(); arrastre = null;
   // Arrastrar y soltar, o tocar la flecha y después la máquina: las dos formas sirven.
   if (conectando && Math.hypot(mouse.x - conectando.x, mouse.y - conectando.y) > 14) { const m = sobreMaquina(mouse.x, mouse.y); if (m) unir(conectando.m, conectando.puerto, m); conectando = null; }
 };
-lienzo.onpointercancel = () => { quitando = arrastre = conectando = null; };
-lienzo.onpointerleave = () => { encima = null; sinCartel(); if (!conectando && !arrastre) mouse = { x: -999, y: -999 }; };
+lienzo.onpointercancel = (e) => { dedos.delete(e.pointerId); paneo = quitando = arrastre = conectando = null; };
+lienzo.onpointerleave = () => { encima = null; sinCartel(); if (!conectando && !arrastre) mouse = { x: -99999, y: -99999 }; };
 lienzo.oncontextmenu = (e) => e.preventDefault();
 addEventListener("keydown", (e) => {
   if ($("ajustes").open || e.target.matches("input, select") || e.altKey) return;
@@ -546,21 +656,27 @@ addEventListener("keydown", (e) => {
   if (modo === "menu") return;
   if (ventana === $("ventana")) { if (e.key === "Delete") borrarElegida(); return; }
   if (ventana) { if (n >= 0) ponerEnCasilla(n); return; }
+  if (FLECHAS[tecla]) { e.preventDefault(); return apretadas.add(tecla); }
+  if (tecla === "c") return centrar();
   if (e.key === "Escape") { tomar(null); $("resultado").hidden = true; }
-  else if (tecla === "q") tomar(herramienta ? null : sobreMaquina(mouse.x, mouse.y)?.tipo);
+  else if (tecla === "q") { const m = herramienta ? null : sobreMaquina(mouse.x, mouse.y); tomar(m?.tipo, m?.clase); }
   else if (e.key === "Delete" || e.key === "Backspace") borrarElegida();
   else if (n >= 0) tomar(opciones.barra[n] === herramienta ? null : opciones.barra[n]);
 });
 
+addEventListener("keyup", (e) => apretadas.delete(e.key.toLowerCase())); addEventListener("blur", () => apretadas.clear());
+$("acercar").onclick = () => acercar(1.3); $("alejar").onclick = () => acercar(1 / 1.3); $("centrar").onclick = centrar;
+
 /* ---------- Barra rápida y máquina en la mano ---------- */
 const puedeTomar = (tipo) => modo !== "menu" && !corrida && actual().maquinas.includes(tipo);
-function tomar(tipo) { herramienta = puedeTomar(tipo) ? tipo : null; conectando = null; encima = null; sinCartel(); elegir(null); actualizar(); }
+let claseEnMano = "pedidos"; // al copiar un Buscador con la Q, se copia también lo que busca
+function tomar(tipo, clase = "pedidos") { herramienta = puedeTomar(tipo) ? tipo : null; claseEnMano = clase; conectando = null; encima = null; sinCartel(); elegir(null); actualizar(); }
 function pintarBarra() {
   $("barra").replaceChildren(...opciones.barra.map((tipo, i) => {
     const b = h("button", { type: "button" }, h("kbd", { textContent: i + 1 }), tipo && icono(tipo, 36)); b.dataset.tipo = tipo ?? "";
     if (!tipo) return b;
     b.setAttribute("aria-label", nombre(tipo)); b.onclick = () => tomar(herramienta === tipo ? null : tipo);
-    const mostrar = (demora) => mostrarCartel(() => b.getBoundingClientRect(), tipo, { completo: true, pie: corrida ? "Pará la fábrica para poder usarla" : tr("Clic o tecla {} para tomarla", i + 1) }, demora);
+    const mostrar = (demora) => mostrarCartel(() => b.getBoundingClientRect(), tipo, { completo: true, pie: corrida ? "Detén la fábrica para usarla" : tr("Clic o tecla {} para tomarla", i + 1) }, demora);
     b.onpointerenter = (e) => { if (e.pointerType === "mouse") mostrar(120); }; b.onpointerleave = b.onblur = sinCartel; b.onfocus = () => { if (b.matches(":focus-visible")) mostrar(0); };
     return b;
   }));
@@ -579,23 +695,23 @@ const guion = (m) => [["clasificador", { tipo: m.reclamo ? "reclamo" : "consulta
 
 function pintarMenu() {
   let p = 0; try { p = JSON.parse(localStorage.getItem("fabrica"))?.pasados ?? 0; } catch { /* partida dañada: empieza de cero */ }
-  $("jugar").lastChild.textContent = p >= 3 ? tr("Completaste los 3 niveles. Usa IA real.") : p ? tr("Seguí en el nivel {}. Usa IA real.", p + 1) : tr("Tres niveles para aprender jugando. Usa IA real.");
+  $("jugar").lastChild.textContent = p >= 3 ? tr("3 niveles completados. Usa IA real.") : p ? tr("Continuar en el nivel {}. Usa IA real.", p + 1) : tr("Tres niveles para aprender jugando. Usa IA real.");
 }
 function irAlMenu() {
   detener(); modo = "menu"; document.body.classList.add("en-menu"); $("resultado").hidden = $("codigo").hidden = true; $("ver-codigo").setAttribute("aria-pressed", false);
   herramienta = conectando = arrastre = null; velocidad = 1; ultimos = [];
   maquinas = PLANTA.maquinas.map(([tipo, x, y]) => ({ id: tipo, tipo, x, y })); cintas = PLANTA.cintas.map(([desde, puerto, hasta]) => ({ desde, puerto, hasta, lleva: [] })); rutear();
   corrida = { control: new AbortController(), muestra: true, porSalir: muestrario(), todos: [], reloj: 9, fin: 0 };
-  pintarMenu(); actualizar();
+  centrar(); pintarMenu(); actualizar();
 }
 function entrar(cual) {
   detener(); modo = cual; document.body.classList.remove("en-menu"); ultimos = []; herramienta = null; velocidad = opciones.velocidad; $("velocidad").textContent = `×${velocidad}`; $("mensaje").value = "";
-  cargar(); actualizar();
+  cargar(); centrar(); actualizar();
 }
 $("jugar-sin-ia").onclick = () => { conIA = false; entrar("campaña"); };
 $("jugar").onclick = async () => {
   const c = await clave().catch(() => null);
-  if (c?.lugar === "falta") { abrirAjustes(); return avisoClave("Para jugar con IA real tenés que conectar una. Si no tenés clave, tocá «Jugar sin IA»."); }
+  if (c?.lugar === "falta") { abrirAjustes(); return avisoClave("Para jugar con IA real, primero conecta una. También puedes elegir «Jugar sin IA»."); }
   conIA = true; entrar("campaña");
 };
 $("sandbox").onclick = () => entrar("sandbox");
@@ -612,16 +728,18 @@ $("v-mas").onclick = () => { const t = abierta.tipo; $("ventana").close(); abrir
 addEventListener("click", (e) => { if (e.target.closest?.("button")) sonar("boton"); });
 
 /* ---------- Ajustes ---------- */
-const opciones = { barra: [...TODAS, null, null, null, null], volumen: 40, velocidad: 1, grande: false, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
+const opciones = { barra: [...TODAS, null, null, null, null], volumen: 40, velocidad: 1, tamano: matchMedia("(min-width: 901px)").matches ? .85 : 1, calma: matchMedia("(prefers-reduced-motion: reduce)").matches, idioma: navigator.language.startsWith("es") ? "es" : "en" };
 try { Object.assign(opciones, JSON.parse(localStorage.getItem("fabrica-ajustes"))); } catch { /* se usan los de fábrica */ }
 if (opciones.barra.length !== 9 || !TODAS.every((t) => opciones.barra.includes(t))) opciones.barra = [...TODAS, null, null, null, null];
+if (opciones.grande) opciones.tamano = 1.18; delete opciones.grande; // así se guardaba antes
+if (![...$("tamano").options].some((o) => Number(o.value) === opciones.tamano)) opciones.tamano = 1;
 if (!IDIOMAS.includes(opciones.idioma)) opciones.idioma = "es";
 ponerIdioma(opciones.idioma);
 function aplicar() {
-  ponerVolumen(opciones.volumen / 100); document.body.classList.toggle("grande", opciones.grande);
-  $("volumen").value = opciones.volumen; $("velocidad-inicial").value = opciones.velocidad; $("grande").checked = opciones.grande; $("calma").checked = opciones.calma;
+  ponerVolumen(opciones.volumen / 100); document.body.style.setProperty("--z", opciones.tamano); medir();
+  $("volumen").value = opciones.volumen; $("velocidad-inicial").value = opciones.velocidad; $("tamano").value = opciones.tamano; $("calma").checked = opciones.calma;
 }
-for (const [id, leer] of Object.entries({ volumen: (e) => ["volumen", Number(e.value)], "velocidad-inicial": (e) => ["velocidad", Number(e.value)], grande: (e) => ["grande", e.checked], calma: (e) => ["calma", e.checked] }))
+for (const [id, leer] of Object.entries({ volumen: (e) => ["volumen", Number(e.value)], "velocidad-inicial": (e) => ["velocidad", Number(e.value)], tamano: (e) => ["tamano", Number(e.value)], calma: (e) => ["calma", e.checked] }))
   $(id).onchange = (e) => { const [k, v] = leer(e.target); opciones[k] = v; localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); aplicar(); if (k === "volumen") sonar("bien"); };
 $("completa").onchange = (e) => (e.target.checked ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { e.target.checked = !!document.fullscreenElement; });
 document.addEventListener("fullscreenchange", () => ($("completa").checked = !!document.fullscreenElement));
@@ -632,14 +750,14 @@ async function clave(metodo = "GET", ruta = "", cuerpo) {
   return j;
 }
 function avisoClave(t, bien = false) { const a = $("clave-aviso"); a.textContent = tr(t); a.hidden = !t; a.className = bien ? "bien" : ""; }
-const PROVEEDOR = { openai: ["OpenAI", "https://platform.openai.com/api-keys"], anthropic: ["Anthropic", "https://platform.claude.com/settings/keys"], google: ["Google", "https://aistudio.google.com/apikey"], otro: [] };
+const PROVEEDOR = { openai: ["OpenAI", "https://platform.openai.com/api-keys"], anthropic: ["Anthropic", "https://platform.claude.com/settings/keys"], google: ["Google", "https://aistudio.google.com/apikey"], openrouter: ["OpenRouter", "https://openrouter.ai/settings/keys"], otro: [] };
 let guardada = null; // lo último que dijo el servidor: dónde está la clave y con qué IA. Nunca la clave
 function pintarClave(c) {
   guardada = c; const e = $("clave-estado"); e.className = c.lugar;
   const ia = c.proveedor && tr("Conectada a {}, modelo {}.", PROVEEDOR[c.proveedor][0] ?? new URL(c.url).host, c.modelo);
   e.textContent = { llavero: () => `${ia} ${tr("La clave está cifrada en {}.", tr(c.llavero))}`, archivo: () => `${ia} ${tr("La clave está en el archivo .env, sin cifrar.")}`, falta: () => tr("No hay ninguna IA conectada.") }[c.lugar]();
   $("ia-proveedor").value = c.proveedor ?? "openai"; $("ia-url").value = c.proveedor === "otro" ? c.url : ""; pintarProveedor();
-  $("clave-form").hidden = !c.llavero; $("clave-mover").hidden = !(c.llavero && c.lugar === "archivo"); $("clave-borrar").hidden = c.lugar === "falta"; desarmar();
+  $("clave-form").hidden = $("ia-entrar").hidden = !c.llavero; $("clave-mover").hidden = !(c.llavero && c.lugar === "archivo"); $("clave-borrar").hidden = c.lugar === "falta"; desarmar();
   if (!c.llavero) avisoClave("Esta computadora no tiene un llavero cifrado, así que el juego no guarda claves.");
 }
 function pintarProveedor() {
@@ -647,7 +765,7 @@ function pintarProveedor() {
   $("ia-otro").hidden = !otro; $("ia-url").required = $("ia-modelo").required = otro; $("ia-donde").hidden = $("ia-recomendado").hidden = otro;
   if (!otro) $("ia-enlace").href = PROVEEDOR[id][1];
   $("ia-modelo").value = misma && guardada.modelo !== recomendado ? guardada.modelo : ""; $("ia-modelo").placeholder = recomendado;
-  $("clave-nueva").placeholder = misma ? tr("Vacía: sigue la que ya está") : "";
+  $("clave-nueva").placeholder = misma ? tr("Vacía: se mantiene la actual") : "";
 }
 $("ia-proveedor").onchange = () => { avisoClave(""); pintarProveedor(); };
 async function conClave(accion, exito) {
@@ -656,15 +774,24 @@ async function conClave(accion, exito) {
 }
 $("clave-form").onsubmit = (e) => {
   e.preventDefault(); const campo = $("clave-nueva"), valor = campo.value; campo.value = ""; // no queda en la página
-  conClave(() => clave("POST", "", { proveedor: $("ia-proveedor").value, url: $("ia-url").value, modelo: $("ia-modelo").value, clave: valor }), "Funciona, y quedó guardada.");
+  conClave(() => clave("POST", "", { proveedor: $("ia-proveedor").value, url: $("ia-url").value, modelo: $("ia-modelo").value, clave: valor }), "Conexión comprobada y guardada.");
 };
-$("clave-mover").onclick = () => conClave(() => clave("POST", "/mover"), "Listo: está en el llavero y la saqué del archivo .env.");
+$("clave-mover").onclick = () => conClave(() => clave("POST", "/mover"), "Clave guardada en el llavero y eliminada del archivo .env.");
 // Lo que no se puede deshacer pide un segundo toque.
 const armados = new Map();
-function confirmar(b, pregunta, accion) { b.onclick = () => { if (armados.has(b)) { desarmar(); accion(); } else { desarmar(); armados.set(b, b.textContent); b.textContent = tr(pregunta); b.classList.add("peligro"); } }; }
+function confirmar(b, pregunta, accion, hace = () => true) { b.onclick = () => { if (armados.has(b) || !hace()) { desarmar(); accion(); } else { desarmar(); armados.set(b, b.textContent); b.textContent = tr(pregunta); b.classList.add("peligro"); } }; }
 function desarmar() { for (const [b, t] of armados) { b.textContent = t; b.classList.remove("peligro"); } armados.clear(); }
-confirmar($("clave-borrar"), "¿Seguro? Tocá de nuevo", () => conClave(() => clave("DELETE"), "Borré la clave de esta computadora."));
-confirmar($("borrar-progreso"), "¿Seguro? No se puede deshacer", () => { localStorage.removeItem("fabrica"); localStorage.removeItem("fabrica-sandbox"); irAlMenu(); $("borrar-progreso").textContent = tr("Progreso borrado"); });
+confirmar($("clave-borrar"), "¿Confirmar?", () => conClave(() => clave("DELETE"), "Clave borrada de esta computadora."));
+confirmar($("borrar-progreso"), "¿Confirmar? No se puede deshacer", () => { localStorage.removeItem("fabrica"); localStorage.removeItem("fabrica-sandbox"); irAlMenu(); $("borrar-progreso").textContent = tr("Progreso borrado"); });
+// Iniciar sesión saca al navegador del juego y lo trae de vuelta con ?conexion=…
+confirmar($("entrar-openrouter"), "Reemplazará tu IA actual. ¿Confirmar?", async () => {
+  try { location.href = (await clave("POST", "/entrar")).url; } catch (e) { avisoClave(e instanceof TypeError ? "No hay conexión con el servidor del juego." : e.message); }
+}, () => guardada && guardada.lugar !== "falta");
+const VUELTA = { lista: "Conexión lista. Ya puedes jugar con IA real.", sinsaldo: "Cuenta conectada, pero sin saldo. Agrega saldo en openrouter.ai para jugar.", cancelada: "Conexión cancelada.", vencida: "El inicio de sesión venció. Inténtalo de nuevo.", fallo: "No se pudo conectar con OpenRouter. Inténtalo de nuevo." };
+async function volverDeOpenRouter() {
+  const como = new URLSearchParams(location.search).get("conexion"); if (!Object.hasOwn(VUELTA, como ?? "")) return;
+  history.replaceState(null, "", "/"); await abrirAjustes(); avisoClave(VUELTA[como], como === "lista"); $("seccion-clave").scrollIntoView();
+}
 async function abrirAjustes() { desarmar(); avisoClave(""); $("borrar-progreso").textContent = tr("Borrar niveles y sandbox"); $("ajustes").showModal(); try { pintarClave(await clave()); } catch { avisoClave("No hay conexión con el servidor del juego."); } }
 $("abrir-ajustes").onclick = abrirAjustes; $("cerrar-ajustes").onclick = () => $("ajustes").close();
 $("ajustes").onclose = () => { $("clave-nueva").value = ""; desarmar(); };
@@ -685,4 +812,4 @@ $("arrancar").onclick = () => (corrida ? detener() : arrancar());
 $("propio").onsubmit = (e) => { e.preventDefault(); if (!corrida) arrancar(); };
 $("velocidad").onclick = () => { velocidad = { 1: 2, 2: 4, 4: 1 }[velocidad]; $("velocidad").textContent = `×${velocidad}`; };
 $("ver-codigo").onclick = () => { const p = $("codigo"); p.hidden = !p.hidden; $("ver-codigo").setAttribute("aria-pressed", !p.hidden); };
-aplicar(); irAlMenu(); const medidor = new ResizeObserver(() => { medir(); dibujar(); }); medidor.observe(lienzo); medidor.observe(document.querySelector("footer")); medir(); document.fonts.ready.then(() => requestAnimationFrame(cuadro));
+aplicar(); irAlMenu(); volverDeOpenRouter(); const medidor = new ResizeObserver(() => { medir(); dibujar(); }); medidor.observe(lienzo); medidor.observe(document.querySelector("footer")); medir(); document.fonts.ready.then(() => requestAnimationFrame(cuadro));

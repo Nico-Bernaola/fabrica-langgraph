@@ -21,6 +21,8 @@ class Proveedor(NamedTuple):
 _ESFUERZOS = tuple({"reasoning_effort": e} for e in ("none", "minimal", "low"))
 
 PROVEEDORES = {
+    # Una sola cuenta para modelos de muchas empresas. Es el único que permite conectar iniciando sesión.
+    "openrouter": Proveedor("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-6-luna", _ESFUERZOS, ("sk-or-",)),
     "openai": Proveedor("OpenAI", "https://api.openai.com/v1", "gpt-6-luna", _ESFUERZOS),
     "anthropic": Proveedor("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5",
                            ({"extra_body": {"thinking": {"type": "disabled"}}},), ("sk-ant-",)),

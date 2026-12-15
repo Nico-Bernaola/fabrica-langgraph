@@ -127,11 +127,15 @@ function sobre(g, x, y, k = 1, color = "#f7f0df") {
   g.strokeStyle = "rgba(60,45,25,.75)"; g.lineWidth = 1.4; g.stroke();
   g.beginPath(); g.moveTo(-12, -8); g.lineTo(0, 2); g.lineTo(12, -8); g.stroke(); g.restore();
 }
+const COLOR = { pedido: "#7fa35f", stock: "#3f7fb5", envio: "#8560b8", historial: "#2f8f86", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" };
 // Cada máquina le pega un sello al sobre: eso es "el estado" que viaja.
 export function mensaje(g, x, y, f) {
   sobre(g, x, y, 1, f.tipo === "reclamo" ? "#ffc2a3" : f.tipo === "consulta" ? "#c3e2f8" : "#f7f0df");
   const sellos = [];
-  if (f.pedido) sellos.push(["#7fa35f", (a, b) => { g.strokeRect(a - 3, b - 3, 6, 6); }]);
+  if (f.pedido) sellos.push([COLOR.pedido, (a, b) => { g.strokeRect(a - 3, b - 3, 6, 6); }]);
+  if (f.stock) sellos.push([COLOR.stock, (a, b) => { g.beginPath(); for (const i of [-3, 0, 3]) { g.moveTo(a + i, b + 3.5); g.lineTo(a + i, b - i); } g.stroke(); }]);
+  if (f.envio) sellos.push([COLOR.envio, (a, b) => { g.beginPath(); g.moveTo(a - 4, b); g.lineTo(a + 3.5, b); g.moveTo(a + .5, b - 3); g.lineTo(a + 3.5, b); g.lineTo(a + .5, b + 3); g.stroke(); }]);
+  if (f.historial) sellos.push([COLOR.historial, (a, b) => { g.beginPath(); g.arc(a, b - 2, 1.8, 0, TAU); g.moveTo(a - 3.5, b + 4); g.quadraticCurveTo(a, b - 1.5, a + 3.5, b + 4); g.stroke(); }]);
   if (f.aprobado != null) sellos.push([f.aprobado ? "#4f9c38" : "#c1432e", (a, b) => { g.beginPath(); if (f.aprobado) { g.moveTo(a - 3, b); g.lineTo(a - 1, b + 3); g.lineTo(a + 4, b - 3); } else { g.moveTo(a - 3, b - 3); g.lineTo(a + 3, b + 3); g.moveTo(a + 3, b - 3); g.lineTo(a - 3, b + 3); } g.stroke(); }]);
   if (f.reembolsado) sellos.push(["#e0a21b", (a, b) => { g.beginPath(); g.moveTo(a, b - 4); g.lineTo(a, b + 4); g.stroke(); }]);
   if (f.respuesta) sellos.push(["#a2566a", (a, b) => { g.beginPath(); g.moveTo(a - 3, b - 1.5); g.lineTo(a + 3, b - 1.5); g.moveTo(a - 3, b + 1.5); g.lineTo(a + 1, b + 1.5); g.stroke(); }]);
@@ -180,15 +184,16 @@ export function flechas(g, vias, avance) {
   g.stroke();
 }
 // Globo de diálogo, con la punta hacia arriba en (x, y). `e` agranda la letra en pantallas chicas.
-export function globo(g, texto, x, y, { color, izquierda, derecha, e = 1 }) {
+export function globo(g, texto, x, y, { color, izquierda, derecha, titulo = "", e = 1 }) {
   const px = 15 * e, ancho = 250 * e, renglones = [""];
   g.font = `600 ${px}px Overpass, sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
   for (const p of texto.split(/\s+/)) { const junto = `${renglones.at(-1)} ${p}`.trim(); if (g.measureText(junto).width <= ancho || !renglones.at(-1)) renglones[renglones.length - 1] = junto; else renglones.push(p); }
   if (renglones.length > 4) { renglones.length = 4; renglones[3] += "…"; }
+  if (titulo) renglones.unshift(titulo);
   const w = Math.max(60, ...renglones.map((r) => g.measureText(r).width)) + 24 * e, alto = renglones.length * px * 1.3 + 16 * e, a = Math.max(izquierda, Math.min(derecha - w, x - w / 2));
   g.fillStyle = "#171310"; g.beginPath(); g.roundRect(a - 2, y + 8, w + 4, alto + 4, 6); g.fill();
   g.fillStyle = color; g.beginPath(); g.roundRect(a, y + 10, w, alto, 5); g.moveTo(x - 9, y + 11); g.lineTo(x, y); g.lineTo(x + 9, y + 11); g.fill();
-  g.fillStyle = "#241a0c"; renglones.forEach((r, i) => g.fillText(r, a + 12 * e, y + 10 + 8 * e + px * 1.3 * (i + .5) + 1));
+  renglones.forEach((r, i) => { g.fillStyle = titulo && !i ? "#6b5a3a" : "#241a0c"; g.fillText(r, a + 12 * e, y + 10 + 8 * e + px * 1.3 * (i + .5) + 1); });
 }
 export function cartel(g, texto, x, y, { color = "#f3e9d8", fondo = "rgba(30,26,22,.86)", px = 14 } = {}) {
   g.font = `700 ${px}px Overpass, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
@@ -201,10 +206,13 @@ export function cartel(g, texto, x, y, { color = "#f3e9d8", fondo = "rgba(30,26,
 export function dato(g, cual) {
   if (cual === "mensaje") return sobre(g, 20, 20, 1.15);
   if (cual === "tipo") { sobre(g, 17, 13, .8, "#c3e2f8"); return sobre(g, 23, 27, .8, "#ffc2a3"); }
-  const color = { pedido: "#7fa35f", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" }[cual];
+  const color = COLOR[cual];
   disco(g, 21, 22, 15, "rgba(20,12,4,.45)"); disco(g, 20, 20, 15, "#241f1a"); disco(g, 20, 20, 13, color);
   g.strokeStyle = "#fff"; g.lineWidth = 3; g.lineCap = g.lineJoin = "round"; g.beginPath();
   if (cual === "pedido") { g.rect(13.5, 14, 13, 12); g.moveTo(13.5, 18); g.lineTo(26.5, 18); g.lineWidth = 2.2; }
+  if (cual === "stock") { for (const i of [-6, 0, 6]) { g.moveTo(20 + i, 27); g.lineTo(20 + i, 20 - i); } }
+  if (cual === "envio") { g.moveTo(13, 20); g.lineTo(26, 20); g.moveTo(21, 14.5); g.lineTo(26.5, 20); g.lineTo(21, 25.5); }
+  if (cual === "historial") { g.lineWidth = 2.4; g.arc(20, 16, 3.6, 0, TAU); g.moveTo(13, 27.5); g.quadraticCurveTo(20, 17.5, 27, 27.5); }
   if (cual === "revision") { g.moveTo(13.5, 20.5); g.lineTo(18, 25); g.lineTo(26.5, 15.5); }
   if (cual === "plata") { g.lineWidth = 2.4; g.moveTo(24, 16); g.bezierCurveTo(22, 13.5, 16, 14, 16, 17); g.bezierCurveTo(16, 20.5, 24, 19.5, 24, 23); g.bezierCurveTo(24, 26, 18, 26.5, 16, 24); g.moveTo(20, 11.5); g.lineTo(20, 28.5); }
   if (cual === "respuesta") { g.lineWidth = 2.4; g.moveTo(14, 15.5); g.lineTo(26, 15.5); g.moveTo(14, 20); g.lineTo(26, 20); g.moveTo(14, 24.5); g.lineTo(21, 24.5); }

@@ -96,7 +96,7 @@ def _del_archivo() -> Conexion | None:
 def leer() -> Conexion:
     conexion = _del_llavero() or _del_archivo()
     if not conexion:
-        raise FaltaClave("Falta conectar una IA. Se hace en Ajustes, desde el menú")
+        raise FaltaClave("No hay ninguna IA conectada. Conéctala en Ajustes, desde el menú")
     return conexion
 
 

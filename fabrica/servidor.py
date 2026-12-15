@@ -13,7 +13,7 @@ import openai
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.errors import GraphRecursionError
 from keyring.errors import KeyringError
@@ -23,6 +23,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import claves
 import compresor
+import entrada_openrouter
 from claves import Conexion, FaltaClave
 from fabrica.maquinas import TIPOS, construir
 from modelo import probar
@@ -82,6 +83,7 @@ Id = Field(pattern=r"^[a-z]+[0-9]{0,4}$")
 class Maquina(BaseModel):
     id: str = Id
     tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor"]
+    clase: Literal["pedidos", "stock", "envios", "clientes"] = "pedidos"  # solo la usa el Buscador
 
 
 class Cinta(BaseModel):
@@ -93,6 +95,8 @@ class Cinta(BaseModel):
 class Envio(BaseModel):
     maquinas: list[Maquina] = Field(max_length=40)
     cintas: list[Cinta] = Field(max_length=80)
+    ticket: str = Field("", max_length=12)
+    cliente: str = Field("", max_length=60)
     mensaje: str = Field(min_length=1, max_length=400)
     simulado: bool = False  # sandbox y niveles sin IA
     idioma: Literal["es", "en"] = "es"
@@ -104,7 +108,7 @@ class Decision(BaseModel):
 
 
 class ClaveNueva(BaseModel):
-    proveedor: Literal["openai", "anthropic", "google", "otro"]
+    proveedor: Literal["openrouter", "openai", "anthropic", "google", "otro"]
     url: str = Field("", max_length=300)  # solo con "otro"
     modelo: str = Field("", max_length=120)  # vacío: el recomendado
     clave: SecretStr = SecretStr("")  # no aparece en errores ni registros
@@ -117,19 +121,23 @@ def clave_rechazada(error: Exception) -> bool:
     )
 
 
+def sin_saldo(error: Exception) -> bool:
+    return isinstance(error, openai.RateLimitError) or getattr(error, "status_code", None) == 402
+
+
 def explicar(error: Exception) -> str:
     if isinstance(error, GraphRecursionError):
-        return "Quedó dando vueltas en círculo hasta que LangGraph lo frenó"
+        return "El mensaje entró en un ciclo y LangGraph lo detuvo"
     if isinstance(error, FaltaClave):
         return str(error)
     if clave_rechazada(error):
-        return "Tu proveedor de IA rechazó la clave. Revisala en Ajustes"
-    if isinstance(error, openai.RateLimitError):
-        return "Tu proveedor de IA dice que llegaste a un límite de uso o de saldo"
+        return "Tu proveedor de IA rechazó la clave. Revísala en Ajustes"
+    if sin_saldo(error):
+        return "Alcanzaste el límite de uso o de saldo de tu proveedor de IA"
     if isinstance(error, openai.APIConnectionError):
-        return "Tu proveedor de IA no contestó"
+        return "Tu proveedor de IA no respondió"
     if isinstance(error, openai.NotFoundError):
-        return "Tu proveedor de IA no conoce el modelo elegido. Cambialo en Ajustes"
+        return "Tu proveedor de IA no reconoce el modelo elegido. Cámbialo en Ajustes"
     return "La máquina falló. El detalle está en la terminal"
 
 
@@ -167,17 +175,17 @@ def enviar(envio: Envio):
         if puerto not in puertos or (hasta != "salida" and hasta not in maquinas):
             raise HTTPException(422, "Hay una cinta mal conectada")
     try:
-        grafo = construir(maquinas, cintas, envio.simulado)
+        grafo = construir(maquinas, cintas, envio.simulado, {m.id: m.clase for m in envio.maquinas})
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
-    return transmitir(grafo, {"mensaje": envio.mensaje, "idioma": envio.idioma, "tokens": 0}, uuid.uuid4().hex)
+    return transmitir(grafo, {"ticket": envio.ticket, "cliente": envio.cliente, "mensaje": envio.mensaje, "idioma": envio.idioma, "tokens": 0}, uuid.uuid4().hex)
 
 
 @app.post("/api/decidir")
 def decidir(decision: Decision):
     grafo = esperando.pop(decision.hilo, None)
     if not grafo:
-        raise HTTPException(404, "Ese caso ya no está esperando")
+        raise HTTPException(404, "Ese caso ya no está en espera")
     return transmitir(grafo, Command(resume=decision.aprobado), decision.hilo)
 
 
@@ -186,18 +194,18 @@ def comprobar(c: Conexion) -> dict:
     try:
         return probar(c)
     except openai.NotFoundError:
-        raise HTTPException(422, "El proveedor no conoce ese modelo. Revisá el nombre. No guardé nada") from None
-    except openai.RateLimitError:
-        raise HTTPException(422, "La clave existe, pero no tiene saldo o llegó a su límite de uso. No guardé nada") from None
+        raise HTTPException(422, "El proveedor no reconoce ese modelo. Revisa el nombre. No se guardó nada") from None
     except (openai.AuthenticationError, openai.PermissionDeniedError, openai.BadRequestError, openai.UnprocessableEntityError) as error:
         if clave_rechazada(error):
-            raise HTTPException(422, "El proveedor rechazó esa clave. No guardé nada") from None
-        raise HTTPException(422, "El proveedor no aceptó el pedido. Puede que ese modelo no sirva para conversar. No guardé nada") from None
+            raise HTTPException(422, "El proveedor rechazó la clave. No se guardó nada") from None
+        raise HTTPException(422, "El proveedor no aceptó la solicitud. Es posible que el modelo no admita conversación. No se guardó nada") from None
     except openai.APIConnectionError:
-        raise HTTPException(502, "No pude comprobarla: el proveedor no contestó. No guardé nada") from None
+        raise HTTPException(502, "No se pudo comprobar la clave: el proveedor no respondió. No se guardó nada") from None
     except Exception as error:
+        if sin_saldo(error):
+            raise HTTPException(402, "La clave es válida, pero no tiene saldo o alcanzó su límite de uso. No se guardó nada") from None
         registro.error("Falló la comprobación: %s", type(error).__name__)  # sin detalle: puede traer la clave
-        raise HTTPException(502, "No pude comprobarla: el proveedor contestó algo raro. No guardé nada") from None
+        raise HTTPException(502, "No se pudo comprobar la clave: respuesta inesperada del proveedor. No se guardó nada") from None
 
 
 @app.get("/api/clave")
@@ -210,12 +218,12 @@ def guardar_clave(nueva: ClaveNueva):
     proveedor, clave = PROVEEDORES[nueva.proveedor], nueva.clave.get_secret_value().strip()
     url = (nueva.url.strip() if nueva.proveedor == "otro" else proveedor.url).rstrip("/")
     if not url_valida(url):
-        raise HTTPException(422, "Esa dirección no sirve. Tiene que empezar con https://")
+        raise HTTPException(422, "Dirección no válida. Debe empezar con https://")
     modelo = nueva.modelo.strip() or proveedor.modelo
     if not modelo:
         raise HTTPException(422, "Falta el nombre del modelo")
     if not claves.llavero():
-        raise HTTPException(409, "Esta computadora no tiene un llavero cifrado, así que no la guardo")
+        raise HTTPException(409, "Esta computadora no tiene un llavero cifrado. No se guardó la clave")
     if not clave:
         # Cambiar solo el modelo: la clave guardada se reutiliza, pero nunca para otra dirección.
         try:
@@ -229,12 +237,48 @@ def guardar_clave(nueva: ClaveNueva):
         else:
             raise HTTPException(422, "Falta la clave de ese proveedor")
     elif not (8 <= len(clave) <= 300 and clave.isascii() and clave.isprintable() and " " not in clave):
-        raise HTTPException(422, "Eso no parece una clave. Copiala de nuevo, entera")
+        raise HTTPException(422, "Formato de clave no válido. Cópiala de nuevo, completa")
     elif nueva.proveedor != "otro" and duenio_de(clave) not in (None, nueva.proveedor):
-        raise HTTPException(422, "Esa clave es de otro proveedor. Fijate cuál elegiste. No la mandé a ningún lado")
+        raise HTTPException(422, "La clave pertenece a otro proveedor. Revisa cuál elegiste. No se envió a ningún lugar")
     conexion = Conexion(nueva.proveedor, url, modelo, clave)
     conexion = replace(conexion, extras=comprobar(conexion))
     return _con_llavero(lambda: (claves.guardar(conexion), claves.limpiar_archivo()))
+
+
+@app.post("/api/clave/entrar")
+def entrar(pedido: Request):
+    """Empieza el inicio de sesión en OpenRouter. La respuesta vuelve a /conectar."""
+    if not claves.llavero():
+        raise HTTPException(409, "Esta computadora no tiene un llavero cifrado. No se guardó la clave")
+    return {"url": entrada_openrouter.empezar(f"http://{pedido.headers['host']}/conectar")}
+
+
+@app.get("/conectar")
+def conectar(code: str = "", state: str = ""):
+    # Se vuelve al menú con una palabra, nunca con el código ni con la clave.
+    return RedirectResponse(f"/?conexion={_conectar(code, state)}", 303)
+
+
+def _conectar(codigo: str, estado: str) -> str:
+    if not codigo:
+        return "cancelada"
+    try:
+        clave = entrada_openrouter.terminar(codigo, estado)
+        if not clave:
+            return "vencida"
+        proveedor = PROVEEDORES["openrouter"]
+        conexion, resultado = Conexion("openrouter", proveedor.url, proveedor.modelo, clave), "lista"
+        try:
+            conexion = replace(conexion, extras=comprobar(conexion))
+        except HTTPException as error:
+            if error.status_code != 402:
+                return "fallo"
+            resultado = "sinsaldo"  # la cuenta es válida: se guarda y anda cuando cargue saldo
+        _con_llavero(lambda: (claves.guardar(conexion), claves.limpiar_archivo()))
+        return resultado
+    except Exception as error:
+        registro.error("Falló el inicio de sesión: %s", type(error).__name__)  # sin detalle: puede traer la clave
+        return "fallo"
 
 
 @app.post("/api/clave/mover")
@@ -253,7 +297,7 @@ def _con_llavero(accion):
     except FaltaClave as error:
         raise HTTPException(409, str(error)) from None
     except (KeyringError, OSError):
-        raise HTTPException(500, "El llavero no respondió. Fijate que esté desbloqueado") from None
+        raise HTTPException(500, "El llavero no respondió. Comprueba que esté desbloqueado") from None
     return ver_estado_clave()
 
 

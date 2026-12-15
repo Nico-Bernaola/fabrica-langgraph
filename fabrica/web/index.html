@@ -12,13 +12,14 @@
   <button id="ir-menu" type="button">Menú</button>
   <nav id="niveles" aria-label="Niveles"></nav>
   <p id="objetivo" role="status"></p>
-  <div class="medidor"><b id="entregados">0/0</b><span>bien resueltos</span></div>
+  <div class="medidor"><b id="entregados">0/0</b><span>resueltos</span></div>
   <div class="medidor"><b id="costo">0</b><span>tokens de IA por cliente</span></div>
 </header>
 
 <main id="mundo">
   <canvas id="fondo" aria-hidden="true"></canvas>
-  <canvas id="lienzo" aria-label="Fábrica. Construí con las máquinas de abajo."></canvas>
+  <canvas id="lienzo" aria-label="Fábrica. Construye con las máquinas de la barra."></canvas>
+  <div id="camara"><button type="button" id="acercar" aria-label="Acercar">+</button><button type="button" id="alejar" aria-label="Alejar">−</button><button type="button" id="centrar" aria-label="Centrar la fábrica (tecla C)"><i aria-hidden="true"></i></button></div>
   <aside id="tarjeta" class="panel" hidden></aside>
   <section id="decision" class="panel" role="dialog" aria-label="Decisión pendiente" hidden></section>
   <section id="resultado" class="panel" role="dialog" aria-label="Resultado" hidden></section>
@@ -35,7 +36,7 @@
   <div class="mandos">
     <button id="ver-codigo" type="button" aria-pressed="false">Código</button>
     <button id="velocidad" type="button" aria-label="Velocidad">×1</button>
-    <button id="arrancar" type="button">Arrancar</button>
+    <button id="arrancar" type="button">Iniciar</button>
   </div>
 </footer>
 
@@ -43,10 +44,10 @@
   <span id="idiomas" role="group" aria-label="Idioma"><button type="button" data-idioma="es" lang="es" aria-label="Español"><i aria-hidden="true"></i>ES</button><button type="button" data-idioma="en" lang="en" aria-label="English"><i aria-hidden="true"></i>EN</button></span>
   <div>
     <h1>Fábrica</h1>
-    <p>Construí con máquinas y cintas un asistente que atienda clientes.</p>
+    <p>Construye con máquinas y cintas un asistente que atienda a los clientes.</p>
     <button type="button" id="jugar"><b>Jugar</b><span></span></button>
-    <button type="button" id="jugar-sin-ia"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. No pide clave ni gasta nada.</span></button>
-    <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. La IA es simulada: no gasta nada.</span></button>
+    <button type="button" id="jugar-sin-ia"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
+    <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. IA simulada, sin costo.</span></button>
     <button type="button" class="abrir-enciclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
     <button type="button" id="abrir-ajustes"><b>Ajustes</b><span>Sonido, pantalla y tu IA.</span></button>
   </div>
@@ -58,18 +59,19 @@
   <div class="cabeza"><h2 id="v-nombre"></h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
   <div class="hueco"><p id="v-estado" class="estado" role="status"></p><canvas id="v-dibujo" width="880" height="300" aria-hidden="true"></canvas></div>
   <p id="v-que"></p>
+  <div id="v-clases" class="nota" hidden><h4>Qué busca</h4><div role="group" aria-label="Qué busca"></div></div>
   <div id="v-mensajes" class="nota" hidden></div>
   <div id="v-receta"></div>
   <dl id="v-cintas" class="tabla"></dl>
-  <div class="nota ojo"><h4>Ojo con esto</h4><p id="v-ojo"></p></div>
+  <div class="nota ojo"><h4>Importante</h4><p id="v-ojo"></p></div>
   <div id="v-dentro" class="nota" hidden></div>
   <div class="fila"><button type="button" id="v-mas">Ver en la enciclopedia</button><button type="button" id="v-quitar" class="no">Quitar máquina</button></div>
 </div></dialog>
 
 <dialog id="enciclopedia" class="marco" aria-labelledby="enc-titulo"><div>
   <div class="cabeza"><h2 id="enc-titulo">Enciclopedia</h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
-  <div class="libro"><nav id="enc-lista" aria-label="Cosas de la fábrica"></nav><article id="enc-detalle" tabindex="-1"></article></div>
-  <p id="enc-ayuda" class="suave">Clic para tomarla. Con un número del <kbd>1</kbd> al <kbd>9</kbd> la mandás a esa casilla de la barra.</p>
+  <div class="libro"><nav id="enc-lista" aria-label="Objetos de la fábrica"></nav><article id="enc-detalle" tabindex="-1"></article></div>
+  <p id="enc-ayuda" class="suave">Clic para tomarla. Con un número del <kbd>1</kbd> al <kbd>9</kbd> la asignas a esa casilla de la barra.</p>
 </div></dialog>
 
 <dialog id="ajustes" aria-labelledby="titulo-ajustes">
@@ -77,8 +79,8 @@
   <section>
     <label class="linea">Idioma <select id="idioma"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></label>
     <label class="linea">Volumen <input type="range" id="volumen" min="0" max="100" step="5"></label>
-    <label class="linea">Velocidad al empezar <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
-    <label class="linea">Textos grandes <input type="checkbox" id="grande"></label>
+    <label class="linea">Velocidad inicial <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
+    <label class="linea">Tamaño de la interfaz <select id="tamano"><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="1">100 %</option><option value="1.18">120 %</option></select></label>
     <label class="linea">Reducir movimiento <input type="checkbox" id="calma"></label>
     <label class="linea">Pantalla completa <input type="checkbox" id="completa"></label>
   </section>
@@ -87,10 +89,13 @@
       <dl class="tabla">
         <div><dt><kbd>E</kbd></dt><dd>Ver todas las máquinas, o cerrar la ventana</dd></div>
         <div><dt><kbd>1</kbd> a <kbd>9</kbd></dt><dd>Tomar una máquina de la barra</dd></div>
-        <div><dt><kbd>Q</kbd></dt><dd>Soltar la de la mano, o copiar la que señalás</dd></div>
-        <div><dt>Clic</dt><dd>Poner una máquina, o abrir la que ya está</dd></div>
-        <div><dt>Clic derecho sostenido</dt><dd>Quitar una máquina o una cinta</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd>Soltar la máquina, o copiar la señalada</dd></div>
+        <div><dt>Clic</dt><dd>Colocar una máquina, o abrir una existente</dd></div>
+        <div><dt>Mantener clic derecho</dt><dd>Quitar una máquina o una cinta</dd></div>
         <div><dt>Arrastrar</dt><dd>Mover una máquina, o tender una cinta desde su flecha</dd></div>
+        <div><dt>Rueda</dt><dd>Acercar o alejar</dd></div>
+        <div><dt>Arrastrar el terreno, o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Mover la cámara</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Centrar la fábrica</dd></div>
         <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>Deshacer / rehacer</dd></div>
         <div><dt><kbd>Alt</kbd> + clic</dt><dd>Ver la ficha de una máquina</dd></div>
       </dl>
@@ -99,26 +104,31 @@
   <section id="seccion-clave">
     <h3>Tu IA</h3>
     <p id="clave-estado" role="status">Revisando…</p>
+    <div id="ia-entrar">
+      <button type="button" id="entrar-openrouter">Conectar con OpenRouter</button>
+      <p class="suave">Inicia sesión, sin copiar claves. Una sola cuenta da acceso a modelos de OpenAI, Anthropic, Google y otros. El uso se descuenta de su saldo.</p>
+      <h4>O con una clave propia</h4>
+    </div>
     <form id="clave-form">
-      <label class="linea">Proveedor <select id="ia-proveedor"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option><option value="otro">Otro</option></select></label>
+      <label class="linea">Proveedor <select id="ia-proveedor"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option><option value="openrouter">OpenRouter</option><option value="otro">Otro</option></select></label>
       <div id="ia-otro" hidden>
         <label class="campo">Dirección <input id="ia-url" type="url" placeholder="https://api.ejemplo.com/v1" autocomplete="off" spellcheck="false" maxlength="300"></label>
-        <p class="suave">Sirve cualquier servicio compatible con OpenAI, o una IA en tu computadora como Ollama.</p>
+        <p class="suave">Cualquier servicio compatible con OpenAI, o una IA local como Ollama.</p>
       </div>
       <label class="campo">Clave <input type="password" id="clave-nueva" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="300"></label>
       <p id="ia-donde" class="suave"><a id="ia-enlace" target="_blank" rel="noopener noreferrer">Conseguir una clave</a></p>
       <label class="campo">Modelo <input id="ia-modelo" autocomplete="off" spellcheck="false" maxlength="120"></label>
-      <p id="ia-recomendado" class="suave">Si lo dejás vacío, se usa uno rápido y barato.</p>
+      <p id="ia-recomendado" class="suave">Si lo dejas vacío, se usa uno rápido y económico.</p>
       <div class="fila"><button type="submit">Probar y guardar</button></div>
     </form>
     <div class="fila"><button type="button" id="clave-mover" hidden>Pasarla al llavero cifrado</button><button type="button" id="clave-borrar" hidden>Borrar la clave</button></div>
     <p id="clave-aviso" role="alert" hidden></p>
-    <details><summary>¿Qué tan seguro es esto?</summary>
+    <details><summary>Seguridad de la clave</summary>
       <ul>
         <li>Se guarda cifrada en el llavero de tu sistema, no en el navegador ni en la carpeta del juego.</li>
         <li>Una vez guardada, el juego no la vuelve a mostrar. Solo viaja al proveedor que elegiste.</li>
         <li>Otras páginas web no pueden leerla ni cambiarla.</li>
-        <li>No te protege de un virus: un programa que corra con tu usuario podría pedírsela al llavero mientras tu sesión está abierta.</li>
+        <li>No protege contra un virus: un programa que se ejecute con tu usuario podría pedirla al llavero mientras tu sesión está abierta.</li>
       </ul>
     </details>
   </section>

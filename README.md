@@ -43,19 +43,40 @@ Está en español e inglés. El idioma se cambia en el menú o en Ajustes.
 | Clic | Poner la máquina, o abrir una que ya está |
 | Arrastrar | Mover una máquina, o tender una cinta desde su flecha |
 | Q | Soltar la máquina de la mano, o copiar la que señalás |
+| Rueda | Acercar o alejar |
+| Arrastrar el terreno, o W A S D | Mover la cámara |
+| C | Centrar la fábrica |
 | Clic derecho sostenido | Quitar una máquina o una cinta |
 | Ctrl+Z / Ctrl+Y | Deshacer / rehacer |
 | Alt+clic | Ver la ficha de una máquina |
 
 Para leer qué dice cada cliente, tocá la Entrada. Para leer qué recibió, tocá el Camión. También podés tocar un mensaje mientras viaja.
 
+Cada caso lleva un número de ticket, quién escribe y si es consulta o reclamo.
+
+El tamaño de los botones y las ventanas se cambia en **Ajustes → Tamaño de la interfaz**.
+
+## Qué puede buscar el Buscador
+
+Seleccioná un Buscador ya colocado para elegir su clase. Para buscar dos cosas, poné dos seguidos.
+
+| Clase | Qué necesita | Qué anota |
+|---|---|---|
+| Pedidos | Un número de 4 cifras en el mensaje | Producto, precio y entrega |
+| Stock | El nombre de un producto | Unidades y precio |
+| Envíos | Una ciudad | Días y costo |
+| Clientes | Quién escribe, o su número de pedido | Compras y devoluciones |
+
 ## Conectar tu IA
 
-En **Ajustes** elegí el proveedor y pegá tu clave:
+**Lo más simple:** en **Ajustes**, tocá «Conectar con OpenRouter», iniciá sesión y aceptá. No hay que copiar ninguna clave. Las llamadas se pagan con el saldo de tu cuenta, y la clave que se crea viene con un tope propuesto de 5 dólares, que podés cambiar o anular en OpenRouter.
+
+Si ya tenés una clave, elegí el proveedor y pegala:
 
 | Proveedor | Modelo si no elegís uno |
 |---|---|
 | OpenAI | `gpt-6-luna` |
+| OpenRouter | `openai/gpt-6-luna` |
 | Anthropic | `claude-haiku-5-5` |
 | Google | `gemini-3.5-flash-lite` |
 | Otro | Escribís la dirección y el modelo. Sirve cualquier servicio compatible con OpenAI, o una IA en tu computadora como Ollama |
@@ -73,7 +94,7 @@ Si tenés instalado [Headroom](https://pypi.org/project/headroom-ai/), las llama
 ## Límites
 
 - Corre solo en tu computadora. **No lo publiques en internet así como está:** no tiene usuarios, ni control de gasto, ni guarda nada en una base de datos.
-- Con IA real solo se jugó usando un servicio compatible con OpenAI. Con OpenAI, Anthropic y Google se comprobó la conexión, pero todavía no se jugó con una clave verdadera.
+- Con IA real solo se jugó usando un servicio compatible con OpenAI. Con OpenAI, Anthropic y Google se comprobó la conexión, pero todavía no se jugó con una clave verdadera. El inicio de sesión de OpenRouter se probó contra una imitación, no con una cuenta real.
 - Los pedidos y las devoluciones son de mentira. No se mueve plata.
 - Se probó en Linux con GNOME y en el navegador integrado de Claude (Chromium). En macOS y Windows no se probó.
 

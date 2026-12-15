@@ -10,7 +10,7 @@ Decisiones ya tomadas:
 
 - **Se aprende jugando, no leyendo.** Antes hubo un curso por lecciones y se descartó por ser una «caja negra». No volver a ese formato.
 - **La referencia de interfaz es Factorio:** barra rápida chica, ventana con la E, máquina en la mano, carteles al pasar el mouse.
-- **Textos en español rioplatense e inglés, cortos y sin jerga.** El código está en español.
+- **Textos del juego en español neutro (de «tú») e inglés, con el tono de un videojuego:** cortos, claros y sin jerga, ni formales ni coloquiales. Nada de voseo ni «plata» por dinero. El código está en español.
 - **Cualquier proveedor de IA.** Ningún texto ni módulo depende de uno en particular: la lista está en `proveedores.py`.
 - **Las llamadas a la IA pasan por Headroom** cuando está instalado.
 - **Dependencias solo de fuentes oficiales** (PyPI, fijado en `pyproject.toml`). El navegador no carga nada de afuera.
@@ -32,6 +32,7 @@ No hay paso de compilación para el frontend. Los cambios en `fabrica/web/` se v
 | `fabrica/maquinas.py` | Las máquinas (nodos), el estado `Ficha`, sus versiones simuladas y `construir()`, que convierte el dibujo en un `StateGraph` |
 | `fabrica/servidor.py` | FastAPI: ejecuta la fábrica, maneja la clave y aplica las protecciones |
 | `proveedores.py` | Los proveedores de IA: dirección, modelo recomendado y cómo pedirles que no razonen |
+| `entrada_openrouter.py` | Conectar la IA iniciando sesión en OpenRouter (OAuth con PKCE) |
 | `claves.py` | Dónde vive la conexión (proveedor, dirección, modelo y clave): llavero cifrado primero, `.env` después |
 | `compresor.py` | Arranca Headroom y da la conexión. Si falla, sigue directo |
 | `modelo.py` | `crear_modelo()`: el cliente para cualquier proveedor. `probar()`: comprueba una conexión antes de guardarla |
@@ -44,7 +45,7 @@ No hay paso de compilación para el frontend. Los cambios en `fabrica/web/` se v
 
 ## Cómo funciona
 
-1. El jugador aprieta Arrancar. El navegador manda **un pedido por mensaje** a `POST /api/enviar`, con las máquinas, las cintas, el texto, `simulado` e `idioma`.
+1. El jugador presiona Iniciar. El navegador manda **un pedido por mensaje** a `POST /api/enviar`, con las máquinas, las cintas, el texto, `simulado` e `idioma`.
 2. El servidor valida y llama a `construir()`. Solo entran al grafo las máquinas alcanzables desde la Entrada. Una salida sin cinta termina en `END`.
 3. La respuesta es una línea de JSON por máquina que termina:
    - `{"tipo": "sale", "maquina": id, "cambios": {...}}`
@@ -66,6 +67,12 @@ Todos se usan con el formato de OpenAI (`/chat/completions`), que Anthropic y Go
 Los modelos que razonan gastan el tope de tokens pensando y contestan vacío. Por eso, al guardar, `probar()` busca qué parámetro acepta cada modelo para no razonar y lo deja en `extras`. Si ninguno sirve, `modelo.py` sube el tope.
 
 Los modelos recomendados envejecen: revisarlos en la página de cada proveedor.
+
+### Iniciar sesión en OpenRouter
+
+`POST /api/clave/entrar` da la dirección a la que va el navegador, y OpenRouter lo devuelve a `GET /conectar` con un código de un solo uso. El servidor lo cambia por la clave, la guarda en el llavero y vuelve al menú con `/?conexion=` y una palabra, nunca con datos. El `state` y el verificador viven solo en memoria, sirven una vez y vencen a los 10 minutos: no quitarlos, evitan que otra página conecte el juego a una cuenta ajena.
+
+Si algún día se publica el juego, este es el camino: cada visitante paga lo suyo. Ahí la clave debería guardarse cifrada en el servidor, por usuario.
 
 ### Idiomas
 
@@ -89,6 +96,18 @@ La clave del usuario es lo único valioso que maneja esta app.
 - **`.env` no se sube.** Antes de cada subida, revisar lo que entra.
 
 Límite conocido: un programa malicioso con el mismo usuario puede pedirle la clave al llavero desbloqueado.
+
+## Agregar una clase de Buscador
+
+Cada Buscador tiene una `clase`, y cada clase es una función que anota su propio dato. Las partidas viejas no la tienen: se toman como `pedidos`.
+
+1. `maquinas.py`: los datos, la función `buscar_…`, su entrada en `BUSCADORES`, el campo en `Ficha` (`None` quiere decir que buscó y no encontró) y, si el Redactor lo usa, `redactor()` y `redactor_simulado()`.
+2. `servidor.py`: el `Literal` de `Maquina.clase`.
+3. `enciclopedia.js`: `CLASES` y `DATOS`. `juego.js`: `HALLAZGO`.
+4. `arte.js`: `COLOR`, el sello en `mensaje()` y el ícono en `dato()`.
+5. `idioma.js`: los textos y el nombre de la función en `CODIGO`.
+
+El historial del cliente lo lee solo la Persona. No se le pasa al Redactor a propósito: es información interna.
 
 ## Agregar una máquina
 
@@ -131,14 +150,18 @@ maquinas.crear_modelo = prohibido
 uvicorn.run(servidor.app, host="127.0.0.1", port=8125, log_level="warning")
 ```
 
-Qué mirar después de un cambio: los tres niveles sin IA, los dos idiomas, que una fábrica mal armada pierda, la Persona (aprobar y rechazar), la ventana de la E, la consola sin errores, 375 px de ancho y «Textos grandes».
+Qué mirar después de un cambio: los tres niveles sin IA, los dos idiomas, que una fábrica mal armada pierda, la Persona (aprobar y rechazar), la ventana de la E, la consola sin errores, 375 px de ancho y el tamaño de la interfaz en 60 % y 120 %.
 
 ## Cosas que ya mordieron
 
 - Con la pestaña oculta el navegador no dibuja. La simulación sigue con un `setInterval`.
 - Dibujar todo en cada cuadro era lento sin placa de video. Hay dos lienzos: `#fondo` (quieto, se rehace solo si cambia `firma`) y `#lienzo` (lo que se mueve). Las máquinas paradas se reutilizan ya dibujadas.
+- El buscador de cintas (`camino()`) permite doblar en la última casilla. Si se le exige llegar derecho, con una sola casilla libre entre máquinas da vueltas raras.
+- El terreno es más grande que la pantalla (`CAMPO`) y la cámara está en `camara`. Para pasar de pantalla a terreno se usa siempre `vista`. Mientras `camara.auto` sea verdadero, la fábrica se encuadra sola.
+- Los nombres de las salidas se dibujan después de todas las máquinas, o la de al lado los tapa.
+- Para simular toques en una pestaña oculta hay que forzar antes un cuadro (una captura alcanza): sin eso, las medidas son las viejas.
 - `medir()` resta el alto de la barra para que nada quede tapado.
-- «Textos grandes» usa `zoom`: las alturas de las ventanas se dividen por `--z`.
+- El tamaño de la interfaz usa `zoom: var(--z)`. Adentro de esos elementos, toda medida que venga de afuera (`--abajo`, `vw`, `dvh`) se divide por `--z`.
 - El `Origin` de las pruebas con `curl` tiene que coincidir con la dirección usada, o responde 403.
 - Google contesta 400, y no 401, cuando la clave está mal: ver `clave_rechazada()`.
 - Headroom solo arma direcciones terminadas en `/v1`. Con las demás, `compresor.py` va directo.
@@ -148,6 +171,7 @@ Qué mirar después de un cambio: los tres niveles sin IA, los dos idiomas, que 
 
 Nada de esto está empezado:
 
+- Iniciar sesión con una cuenta verdadera de OpenRouter. Se probó contra una imitación.
 - Jugar con claves verdaderas de OpenAI, Anthropic y Google. Se probó la conexión con claves inventadas y el resto con un proveedor simulado.
 - Pruebas automáticas de `construir()`, de las protecciones del servidor y de los niveles.
 - Más niveles: ciclos, varios agentes, memoria entre conversaciones y reintentos.
