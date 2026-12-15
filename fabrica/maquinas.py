@@ -67,7 +67,7 @@ class Ficha(TypedDict, total=False):
     cliente: str  # quién escribe; vacío si no se sabe
     mensaje: str
     idioma: str  # "es" o "en"
-    negocio: str  # lo que el dueño escribió sobre su tienda
+    negocio: str  # lo que el dueño escribió sobre su tienda: lo agrega la máquina Información
     tipo: str
     # Lo que anota cada clase de Buscador. None: buscó y no encontró.
     pedido: dict | None
@@ -204,6 +204,11 @@ def caja(ficha: Ficha, store: BaseStore):
     primero = _anotar_primero(store, DEVOLUCIONES, pedido["numero"], ficha["ticket"])
     pago = primero == ficha["ticket"]
     return {"reembolsado": pago, "ya_devuelto": None if pago else primero, "puerto": "sale"}
+
+
+def informacion(ficha: Ficha, texto: str = ""):
+    # No contesta ni elige nada: deja escrito en la ficha lo que el Redactor va a leer después.
+    return {"negocio": texto, "puerto": "sale"}
 
 
 def papelera(ficha: Ficha):
@@ -379,14 +384,14 @@ TIPOS = {
     "redactor": (redactor, ("sale",)),
     "papelera": (papelera, ()),
     "limite": (limite, ("pasa", "excedido")),
+    "informacion": (informacion, ("sale",)),
 }
 
 
-def _sin_negocio(funcion):
-    """La misma máquina, pero sin ver la información del negocio."""
-    def a_ciegas(ficha: Ficha):
-        return funcion(ficha | {"negocio": ""})
-    return a_ciegas
+def _con_texto(funcion, texto: str):
+    def escribe(ficha: Ficha):
+        return funcion(ficha, texto)
+    return escribe
 
 
 def _con_basura(funcion):
@@ -405,12 +410,12 @@ def _con_cupo(funcion, id_: str, cupo: int):
 
 
 def construir(maquinas: dict[str, str], cintas: dict[tuple[str, str], str], simulado: bool = False, clases: dict[str, str] | None = None,
-              memoria: BaseStore | None = None, a_ciegas: set[str] = frozenset(), cupos: dict[str, int] | None = None):
+              memoria: BaseStore | None = None, cupos: dict[str, int] | None = None, negocio: str = ""):
     """Convierte la fábrica dibujada en un grafo.
 
     maquinas: id -> tipo.  cintas: (id, salida) -> id de destino.  clases: id -> qué busca cada Buscador.
-    memoria: lo que comparten todos los casos.  a_ciegas: los Redactores sin la información del negocio.
-    cupos: id -> cuántos mensajes por persona deja pasar cada Límite.
+    memoria: lo que comparten todos los casos.  cupos: id -> cuántos mensajes por persona deja pasar cada Límite.
+    negocio: el texto que agregan las máquinas Información.
     """
     if ("entrada", "sale") not in cintas:
         raise ValueError("La Entrada no está conectada a nada")
@@ -438,12 +443,12 @@ def construir(maquinas: dict[str, str], cintas: dict[tuple[str, str], str], simu
             funcion = BUSCADORES[(clases or {}).get(id_, "pedidos")]
         if maquinas[id_] == "limite":
             funcion = _con_cupo(funcion, id_, (cupos or {}).get(id_, CUPO))
+        if maquinas[id_] == "informacion":
+            funcion = _con_texto(funcion, negocio)
         if simulado:
             funcion = SIMULADAS.get(maquinas[id_], funcion)
         if (id_, "basura") in cintas:
             funcion = _con_basura(funcion)
-        if id_ in a_ciegas:
-            funcion = _sin_negocio(funcion)
         grafo.add_node(id_, funcion)
         if len(puertos) < 2:
             grafo.add_edge(id_, destino(id_, puertos[0]) if puertos else END)

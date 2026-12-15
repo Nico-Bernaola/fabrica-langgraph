@@ -109,6 +109,14 @@ const DIBUJOS = {
     disco(g, 48, 48, 8, "#2c2a27"); disco(g, 48, 48, 5, "#ffa024");
     for (const [y, c] of [[24, "#8fd08a"], [72, "#ef8a5a"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(74, y - 6); g.lineTo(84, y); g.lineTo(74, y + 6); g.fill(); }
   },
+  // Una cartelera: las luces corren mientras agrega su texto.
+  informacion(g, t, on) {
+    base(g, "#566270"); caja(g, 14, 12, 68, 60, "#6b4a2c", 4); caja(g, 19, 17, 58, 50, "#c39a63", 2);
+    caja(g, 24, 22, 22, 40, "#f5efe0", 1); disco(g, 35, 31, 3.4, "#3c5f86"); caja(g, 32, 37, 6, 18, "#3c5f86", 1);
+    for (const [y, c] of [[22, "#f5efe0"], [43, "#ffe39a"]]) { caja(g, 50, y, 22, 17, c, 1); g.fillStyle = "#8d8578"; for (let i = 0; i < 3; i++) g.fillRect(53, y + 5 + i * 4, i === 2 ? 9 : 16, 1.8); }
+    for (const [x, y] of [[35, 23], [61, 23], [61, 44]]) disco(g, x, y, 2.2, "#c1432e");
+    for (let i = 0; i < 5; i++) disco(g, 24 + i * 12, 80, 3.4, on && Math.floor(t * 8) % 5 === i ? "#ffd23e" : "#37332f");
+  },
   // Recibe con `on`; destruye con `on` igual a "rompe".
   papelera(g, t, on) {
     base(g, "#59635f"); const rompe = on === "rompe";
@@ -155,11 +163,12 @@ function sobre(g, x, y, k = 1, color = "#f7f0df") {
   g.strokeStyle = "rgba(60,45,25,.75)"; g.lineWidth = 1.4; g.stroke();
   g.beginPath(); g.moveTo(-12, -8); g.lineTo(0, 2); g.lineTo(12, -8); g.stroke(); g.restore();
 }
-const COLOR = { pedido: "#7fa35f", stock: "#3f7fb5", envio: "#8560b8", historial: "#2f8f86", repetido: "#b5552f", cupo: "#b8372b", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" };
+const COLOR = { negocio: "#566270", pedido: "#7fa35f", stock: "#3f7fb5", envio: "#8560b8", historial: "#2f8f86", repetido: "#b5552f", cupo: "#b8372b", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" };
 // Cada máquina le pega un sello al sobre: eso es "el estado" que viaja.
 export function mensaje(g, x, y, f) {
   sobre(g, x, y, 1, f.tipo === "reclamo" ? "#ffc2a3" : f.tipo === "consulta" ? "#c3e2f8" : f.tipo === "basura" ? "#a9a392" : "#f7f0df");
   const sellos = [];
+  if (f.negocio) sellos.push([COLOR.negocio, (a, b) => { g.beginPath(); g.moveTo(a, b - .5); g.lineTo(a, b + 3.5); g.moveTo(a, b - 3.6); g.lineTo(a, b - 3.4); g.stroke(); }]);
   if (f.pedido) sellos.push([COLOR.pedido, (a, b) => { g.strokeRect(a - 3, b - 3, 6, 6); }]);
   if (f.stock) sellos.push([COLOR.stock, (a, b) => { g.beginPath(); for (const i of [-3, 0, 3]) { g.moveTo(a + i, b + 3.5); g.lineTo(a + i, b - i); } g.stroke(); }]);
   if (f.envio) sellos.push([COLOR.envio, (a, b) => { g.beginPath(); g.moveTo(a - 4, b); g.lineTo(a + 3.5, b); g.moveTo(a + .5, b - 3); g.lineTo(a + 3.5, b); g.lineTo(a + .5, b + 3); g.stroke(); }]);
@@ -239,6 +248,7 @@ export function dato(g, cual) {
   const color = COLOR[cual];
   disco(g, 21, 22, 15, "rgba(20,12,4,.45)"); disco(g, 20, 20, 15, "#241f1a"); disco(g, 20, 20, 13, color);
   g.strokeStyle = "#fff"; g.lineWidth = 3; g.lineCap = g.lineJoin = "round"; g.beginPath();
+  if (cual === "negocio") { g.lineWidth = 3.6; g.moveTo(20, 18.5); g.lineTo(20, 27); g.moveTo(20, 12.9); g.lineTo(20, 13.1); }
   if (cual === "pedido") { g.rect(13.5, 14, 13, 12); g.moveTo(13.5, 18); g.lineTo(26.5, 18); g.lineWidth = 2.2; }
   if (cual === "stock") { for (const i of [-6, 0, 6]) { g.moveTo(20 + i, 27); g.lineTo(20 + i, 20 - i); } }
   if (cual === "envio") { g.moveTo(13, 20); g.lineTo(26, 20); g.moveTo(21, 14.5); g.lineTo(26.5, 20); g.lineTo(21, 25.5); }

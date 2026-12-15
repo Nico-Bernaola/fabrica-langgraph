@@ -6,13 +6,13 @@ const $ = (id) => document.getElementById(id);
 // Traduce solo el textContent. Lo que va como hijo suelto se traduce antes de pasarlo.
 export const h = (tipo, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tipo), props); if (typeof props.textContent === "string") e.textContent = tr(props.textContent); e.append(...hijos.filter(Boolean)); return e; };
 
-export const DATOS = { mensaje: "Mensaje", tipo: "Consulta, reclamo o basura", pedido: "Pedido", stock: "Stock", envio: "Envío", historial: "Historial", repetido: "Nuevo o repetido", cupo: "Si superó el límite", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
-export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["limite", "buscador", "filtro", "caja", "persona", "papelera"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
+export const DATOS = { mensaje: "Mensaje", tipo: "Consulta, reclamo o basura", pedido: "Pedido", stock: "Stock", envio: "Envío", historial: "Historial", negocio: "Información del negocio", repetido: "Nuevo o repetido", cupo: "Si superó el límite", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
+export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["limite", "informacion", "buscador", "filtro", "caja", "persona", "papelera"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
 export const COSAS = {
   redactor: { nombre: "Redactor", ia: true, que: "Una IA que escribe la respuesta para el cliente.",
-    lee: ["mensaje", "pedido", "stock", "envio", "repetido", "plata", "revision"], da: ["respuesta"], tiempo: "1,4 s, o lo que tarde la IA", gasto: "Unos 200 tokens (fragmentos de palabra) por mensaje",
-    ojo: "Solo sabe lo que recibe: los datos del mensaje y la información del negocio, que puedes editar al seleccionarlo. Para que confirme una devolución, colócalo después de la Caja.",
-    real: "Un modelo de lenguaje, como los que usan ChatGPT, Claude o Gemini.", codigo: 'add_node("redactor", redactor)', con: ["clasificador", "caja", "salida"] },
+    lee: ["mensaje", "negocio", "pedido", "stock", "envio", "repetido", "plata", "revision"], da: ["respuesta"], tiempo: "1,4 s, o lo que tarde la IA", gasto: "Unos 200 tokens (fragmentos de palabra) por mensaje",
+    ojo: "Solo sabe lo que lleva el mensaje. En el modo libre y el sandbox, coloca antes una máquina Información para que conozca tu negocio. Para que confirme una devolución, colócalo después de la Caja.",
+    real: "Un modelo de lenguaje, como los que usan ChatGPT, Claude o Gemini.", codigo: 'add_node("redactor", redactor)', con: ["informacion", "clasificador", "caja"] },
   clasificador: { nombre: "Clasificador", ia: true, que: "Una IA que lee el mensaje y elige por cuál salida enviarlo.",
     lee: ["mensaje"], da: ["tipo"], tiempo: "1,1 s, o lo que tarde la IA", gasto: "Unos 60 tokens (fragmentos de palabra) por mensaje",
     salidas: [["consulta", "preguntas comunes"], ["reclamo", "el cliente pide una devolución"], ["basura", "publicidad, estafas o texto sin sentido"]],
@@ -38,6 +38,10 @@ export const COSAS = {
     uso: "Colócalo justo después de la Entrada, antes de cualquier IA. Conecta «excedido» a una Papelera. Selecciónalo para elegir cuántos mensajes permite.",
     ojo: "Cuenta mensajes, no los lee: así frena a quien escribe de más sin gastar tokens. Con un límite muy bajo, también frena a clientes reales.",
     real: "El límite de uso que tiene cualquier servicio en internet, por número de teléfono o por cuenta.", codigo: 'limitador.hit(RateLimitItemPerDay(3), cliente)', con: ["entrada", "clasificador", "papelera"] },
+  informacion: { nombre: "Información", que: "Le agrega al mensaje lo que cualquiera puede saber de tu negocio.",
+    lee: [], da: ["negocio"], tiempo: "0,4 s", uso: "Colócala en cualquier punto antes del Redactor. Selecciónala para escribir el texto.",
+    ojo: "No responde: solo le da contexto al Redactor. Escribe únicamente datos públicos, porque pueden llegar al cliente. Lo que cambia seguido, como el stock, conviene consultarlo con un Buscador.",
+    real: "La página de preguntas frecuentes o el folleto de tu negocio.", codigo: 'add_node("informacion", informacion)', con: ["redactor", "buscador", "clasificador"] },
   persona: { nombre: "Persona", que: "Detiene el mensaje hasta que decidas si se aprueba.",
     lee: ["mensaje", "pedido", "historial"], da: ["revision"], tiempo: "Hasta que decidas", salidas: [["sí", "lo aprobaste"], ["no", "lo rechazaste"]],
     ojo: "Colócala después del Buscador para ver los datos del pedido antes de decidir. Los demás mensajes no se detienen.",
@@ -49,7 +53,7 @@ export const COSAS = {
   cinta: { nombre: "Cinta", que: "Lleva los mensajes de una máquina a la siguiente.",
     ojo: "De cada flecha sale una sola cinta, pero a una máquina le pueden llegar varias.", uso: "Arrastra desde la flecha naranja de una máquina hasta otra. Para quitarla, selecciónala.",
     real: "El orden de los pasos: qué se hace después de qué.", codigo: 'add_edge("buscador", "caja")', con: ["entrada", "salida"] },
-  mensaje: { nombre: "Mensaje", que: "El caso de un cliente. Cada máquina le agrega un sello con su resultado.", sellos: ["tipo", "pedido", "cupo", "repetido", "revision", "plata", "respuesta"],
+  mensaje: { nombre: "Mensaje", que: "El caso de un cliente. Cada máquina le agrega un sello con su resultado.", sellos: ["tipo", "negocio", "pedido", "cupo", "repetido", "revision", "plata", "respuesta"],
     ojo: "Las máquinas no se comunican entre sí: solo conocen lo que lleva el mensaje.", uso: "Con la fábrica en marcha, selecciónalo para leer su contenido.",
     real: "El expediente de un caso, que pasa de un área a otra.", codigo: "class Ficha(TypedDict): …", con: ["clasificador", "redactor"] },
 };

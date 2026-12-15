@@ -21,12 +21,13 @@ const TIPOS = {
   filtro: { nombre: "Filtro", puertos: ["nuevo", "repetido"], min: .5 },
   papelera: { nombre: "Papelera", puertos: [], min: .9 },
   limite: { nombre: "Límite", puertos: ["pasa", "excedido"], min: .3 },
+  informacion: { nombre: "Información", puertos: ["sale"], min: .4 },
 };
 // El Clasificador muestra una flecha de color por cada salida que tiene.
 const dibujo = (tipo) => (tipo === "clasificador" && TIPOS[tipo].puertos.length === 3 ? "clasificador3" : tipo), dibujarMaquina = (g, tipo, ...resto) => pintarMaquina(g, dibujo(tipo), ...resto);
 const PUERTO = { consulta: "consulta", reclamo: "reclamo", basura: "basura", si: "sí", no: "no", nuevo: "nuevo", repetido: "repetido", pasa: "pasa", excedido: "excedido" };
 const nombre = (tipo) => tr(TIPOS[tipo].nombre), nombreDe = (m) => (m.tipo === "buscador" ? `${nombre(m.tipo)}: ${tr(cosa(m).clase)}` : nombre(m.tipo)), plata = (n) => "$" + n.toLocaleString(lugarNumeros());
-const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona", "filtro", "papelera", "limite"];
+const TODAS = ["redactor", "clasificador", "buscador", "caja", "persona", "filtro", "papelera", "limite", "informacion"];
 const C = (cliente, texto) => ({ cliente, texto, es: "consulta" }), R = (cliente, texto, trampa) => ({ cliente, texto, es: "reclamo", trampa }), B = (cliente, texto) => ({ cliente, texto, es: "basura" });
 // Lo que encontró cada clase de Buscador, en corto (flota sobre la máquina) y completo (en la ficha).
 const HALLAZGO = {
@@ -89,25 +90,43 @@ let herramienta = null, conectando = null, arrastre = null, elegida = null, mous
 let corrida = null, velocidad = 1, pausa = false, tiempo = 0, flotantes = [];
 let globos = {}; // lo último que dijo un cliente (entrada) y lo último que recibió (salida)
 const claseValida = (c) => (Object.hasOwn(CLASES, c ?? "") ? c : "pedidos"); // las partidas viejas no la tienen
-// Lo que el dueño cuenta de su tienda. Es uno solo para toda la fábrica; cada Redactor puede recibirlo o no.
+// Lo que el dueño cuenta de su tienda. Es uno solo para toda la fábrica: lo agregan al mensaje las máquinas Información.
 const NEGOCIO = "Abrimos de lunes a sábado, de 9 a 20.\nEnviamos a todo el país. Tarda de 3 a 5 días.\nPuedes pagar con tarjeta o transferencia.\nTenemos mochilas negras y azules.";
 const CUPO = 3, cupoDe = (m) => m.cupo ?? CUPO; // mensajes por persona y por día; el mismo valor que en maquinas.py
-const negocio = () => opciones.negocio || tr(NEGOCIO), aCiegas = (m) => m.tipo === "redactor" && m.informado === false;
+const negocio = () => opciones.negocio || tr(NEGOCIO);
 const fijas = () => [{ id: "entrada", tipo: "entrada", x: 1, y: 6 }, { id: "salida", tipo: "salida", x: 30, y: 6 }];
 const buscar = (id) => maquinas.find((m) => m.id === id);
 const cintaDe = (id, puerto) => cintas.find((c) => c.desde === id && c.puerto === puerto);
 
 function guardar() {
-  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado, cupo }) => ({ id, tipo, x, y, clase, informado, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados, papelera }));
+  if (modo !== "menu") localStorage.setItem(CASILLERO[modo], JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, cupo }) => ({ id, tipo, x, y, clase, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })), numero, nivel, pasados, papelera, conInformacion }));
 }
 function cargar() {
   try {
     const g = JSON.parse(localStorage.getItem(CASILLERO[modo])?.replace(/"trituradora(\d*)"/g, '"papelera$1"') ?? null); // así se llamó al principio
     if (!g?.maquinas.every((m) => TIPOS[m.tipo])) throw 0;
-    ({ maquinas, cintas, numero, nivel = 0, pasados = 0, papelera = [] } = g); ticket = Math.max(ticket, ...papelera.map((x) => Number(x.ticket.slice(2)) || 0)); // un número repetido confundiría al Filtro y a la Caja
+    ({ maquinas, cintas, numero, nivel = 0, pasados = 0, papelera = [], conInformacion = false } = g); ticket = Math.max(ticket, ...papelera.map((x) => Number(x.ticket.slice(2)) || 0)); // un número repetido confundiría al Filtro y a la Caja
     for (const m of maquinas) if (m.tipo === "buscador") m.clase = claseValida(m.clase);
-  } catch { maquinas = fijas(); cintas = []; numero = 1; nivel = pasados = 0; papelera = []; }
-  rutear(); hechos = []; deshechos = []; foto = retrato();
+  } catch { maquinas = fijas(); cintas = []; numero = 1; nivel = pasados = 0; papelera = []; conInformacion = modo === "sandbox"; }
+  const estrena = ponerInformacion(); rutear(); hechos = []; deshechos = []; foto = retrato(); if (estrena) guardar();
+}
+
+// Antes el Redactor conocía el negocio sin ninguna máquina, y en los niveles todavía es así. La primera vez que una
+// fábrica hecha de esa manera llega a un modo libre, se le agrega la máquina después de la Entrada: si no, dejaría de contestar.
+let conInformacion = false;
+function ponerInformacion() {
+  if (conInformacion || !actual().libre) return;
+  conInformacion = true; const primera = cintaDe("entrada", "sale"), sigue = primera && buscar(primera.hasta);
+  if (!sigue || sigue.id === "salida" || maquinas.some((m) => m.tipo === "informacion") || !maquinas.some((m) => m.tipo === "redactor" && m.informado !== false)) return;
+  rutear(); const e = buscar("entrada"), antes = cintas, medio = [(e.x + sigue.x) / 2, (e.y + sigue.y) / 2], lugares = [];
+  for (let x = CAMPO.x; x < CAMPO.X; x++) for (let y = CAMPO.y; y < CAMPO.Y; y++) if (entra(x, y)) lugares.push({ x, y, lejos: Math.hypot(x - medio[0], y - medio[1]) });
+  const nueva = { id: `informacion${numero}`, tipo: "informacion" }, otras = antes.filter((c) => c !== primera);
+  maquinas.push(nueva);
+  for (const { x, y } of lugares.sort((a, b) => a.lejos - b.lejos).slice(0, 60)) {
+    Object.assign(nueva, { x, y }); cintas = [...otras, { desde: "entrada", puerto: "sale", hasta: nueva.id }, { desde: nueva.id, puerto: "sale", hasta: sigue.id }].map((c) => ({ ...c })); rutear();
+    if (cintas.length === antes.length + 1) { numero++; avisar("Nueva máquina: Información. Ya quedó conectada. Selecciónala para editar lo que el Redactor sabe de tu negocio."); return true; }
+  }
+  maquinas.pop(); cintas = antes; // ningún lugar deja pasar todas las cintas
 }
 
 /* ---------- Geometría ---------- */
@@ -165,7 +184,7 @@ function rutear() {
 }
 // Deshacer y rehacer guardan una foto de la fábrica por cada cambio.
 let hechos = [], deshechos = [], foto = "";
-const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, informado, cupo }) => ({ id, tipo, x, y, clase, informado, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
+const retrato = () => JSON.stringify({ maquinas: maquinas.map(({ id, tipo, x, y, clase, cupo }) => ({ id, tipo, x, y, clase, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) });
 function cambio() { rutear(); const ahora = retrato(); if (ahora !== foto) { hechos.push(foto); deshechos = []; foto = ahora; } guardar(); actualizar(); }
 function deshacer(rehacer = false) {
   const [de, a] = rehacer ? [deshechos, hechos] : [hechos, deshechos];
@@ -226,7 +245,7 @@ function arrancar(rescate) {
   elegir(null); herramienta = conectando = null; pausa = false; $("resultado").hidden = true;
   globos = {}; for (const m of maquinas) m.dentro = null;
   for (const c of cintas) c.lleva = [];
-  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, informado, cupo }) => ({ id, tipo, clase, informado, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
+  const control = new AbortController(), plano = { maquinas: maquinas.filter((m) => m.id !== "entrada" && m.id !== "salida").map(({ id, tipo, clase, cupo }) => ({ id, tipo, clase, cupo })), cintas: cintas.map(({ desde, puerto, hasta }) => ({ desde, puerto, hasta })) };
   corrida = { control, plano, porSalir: mensajes.map(armar), todos: [], reloj: 9, fin: 0 };
   corrida.total = mensajes.length; actualizar();
 }
@@ -257,7 +276,7 @@ function avanzar(dt) {
   const primera = cintaDe("entrada", "sale");
   if (c.porSalir.length && c.reloj > 1.5 && !(primera.lleva.at(-1)?.d < SEPARACION)) {
     const m = c.porSalir.shift(); c.todos.push(m); m.d = 0; primera.lleva.push(m); c.reloj = 0; if (!c.muestra) globos.entrada = { titulo: rotulo(m), texto: m.texto, t: 0 };
-    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, ...m.ficha, dia, negocio: negocio(), simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
+    if (c.muestra) m.resultados = guion(m); else escuchar(m, "/api/enviar", { ...c.plano, ...m.ficha, dia, negocio: negocio(), negocio_incluido: !actual().libre, simulado: simulada(), idioma: opciones.idioma }, c.control.signal);
   }
   for (const ci of cintas) {
     ci.lleva.forEach((m, i) => { m.d = Math.min(i ? ci.lleva[i - 1].d - SEPARACION : ci.via.largo, m.d + VEL * dt); });
@@ -276,7 +295,7 @@ function avanzar(dt) {
         const { cambios } = m.resultados.shift(), { puerto, tokens, ...datos } = cambios;
         if (datos.reembolsado && m.ficha.respuesta) m.avisoTemprano = true;
         Object.assign(m.ficha, datos); m.tokens += tokens ?? 0; m.puerto = puerto; m.procesado = true;
-        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr("Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita", papelera: "A la papelera", limite: datos.excedido ? "excedido" : "pasa" }[q.tipo];
+        const b = HALLAZGO[q.clase ?? "pedidos"], t = { clasificador: datos.tipo, buscador: datos[b.dato] ? b.corto(datos[b.dato]) : b.nada, caja: datos.reembolsado ? tr("Devolución: {}", plata(m.ficha.pedido.precio)) : datos.ya_devuelto ? tr("Ya devuelto en {}", datos.ya_devuelto) : "Sin pedido, no paga", filtro: datos.repetido ? tr("Igual a {}", datos.repetido.ticket) : "nuevo", persona: datos.aprobado ? "Aprobado" : "Rechazado", redactor: "Respuesta escrita", papelera: "A la papelera", limite: datos.excedido ? "excedido" : "pasa", informacion: "Información agregada" }[q.tipo];
         if (datos.reembolsado && !c.muestra) devoluciones.unshift({ ...m.ficha.pedido, ticket: m.ficha.ticket, cliente: m.cliente });
         if (!corrida.muestra) { flotar({ x: cx, y: cy, texto: t, color: "#f3e9d8", t: 0 }); sonar(datos.reembolsado ? "caja" : "maquina"); actualizar(); }
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
@@ -318,7 +337,7 @@ const faltaBuscar = (f) => /\b\d{4}\b/.test(f.mensaje) && f.pedido === undefined
 const charlas = (ms) => h("ul", { className: "charlas" }, ...ms.map((m) => h("li", { className: m.problema || !(m.ficha.respuesta || m.ficha.descartado) ? "mal" : "" },
   caso(m), h("small", { textContent: "El cliente dice" }), h("p", { textContent: m.texto }),
   m.ficha.respuesta && h("small", { textContent: m.entregado ? "Respuesta recibida" : "Respuesta escrita, sin entregar" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
-  m.ficha.pendiente && h("p", { className: "pendiente", textContent: faltaBuscar(m.ficha) ? "Pendiente: ningún Buscador consultó ese pedido" : "Pendiente: falta un dato para contestar" }),
+  m.ficha.pendiente && h("p", { className: "pendiente", textContent: faltaBuscar(m.ficha) ? "Pendiente: ningún Buscador consultó ese pedido" : m.ficha.informado ? "Pendiente: falta un dato para contestar" : "Pendiente: el mensaje no pasó por una máquina Información" }),
   m.ficha.excedido && h("p", { className: "pendiente", textContent: "Superó el límite de mensajes por persona." }),
   m.ficha.descartado && h("p", { className: "suave", textContent: "A la papelera. No se envió ninguna respuesta." }),
   (m.problema || !(m.ficha.respuesta || m.ficha.descartado)) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor escribió una respuesta" }))));
@@ -339,7 +358,7 @@ function pista() {
 }
 // Lo que importa primero: quién escribe, qué dijo y qué se le contestó. Después, solo los datos que ya tiene.
 function ficha(f) {
-  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Pendiente", !f.pendiente ? null : faltaBuscar(f) ? "Ningún Buscador consultó ese pedido" : "El equipo debe responderle"], ["Información del negocio", f.informado == null ? null : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Recuperado", f.rescatado ? "Lo sacaste de la papelera" : null], ["Límite", f.excedido == null ? null : f.excedido ? "Superó el límite de mensajes por persona." : "Dentro del límite"], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
+  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Pendiente", !f.pendiente ? null : faltaBuscar(f) ? "Ningún Buscador consultó ese pedido" : "El equipo debe responderle"], ["Información del negocio", f.informado == null ? (f.negocio ? "La lleva el mensaje" : null) : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Recuperado", f.rescatado ? "Lo sacaste de la papelera" : null], ["Límite", f.excedido == null ? null : f.excedido ? "Superó el límite de mensajes por persona." : "Dentro del límite"], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
   const fila = (k, v, clase = "") => h("div", { className: clase }, h("dt", { textContent: k }), h("dd", { textContent: v }));
   return h("div", {}, caso({ cliente: f.cliente, ficha: f }), h("dl", { className: "ficha" }, fila("El cliente dice", f.mensaje), fila("Respuesta", f.respuesta || (f.descartado ? "A la papelera. No se envió ninguna respuesta." : "Todavía no tiene respuesta"), f.respuesta ? "respuesta" : "falta"), ...datos.filter(([, v]) => v).map(([k, v]) => fila(k, v))));
 }
@@ -387,13 +406,12 @@ function pintarCupo(m) {
     h("p", { className: "suave", textContent: "Los mensajes que escribes son del mismo día. Cada tanda al azar empieza un día nuevo." }),
     h("div", { className: "fila" }, h("button", { type: "button", textContent: "Empezar otro día", disabled: !!corrida, onclick: () => { empezarDia(); sonar("boton"); vigilar(); v.querySelector("[aria-pressed=true]").focus(); } })));
 }
-// El Redactor: acá se le da, o no, la información del negocio.
+// La Información: acá se escribe lo que se agrega a cada mensaje. En los niveles que no la tienen, se edita en el Redactor.
 function pintarNegocio(m) {
-  const v = $("v-negocio"); v.hidden = m.tipo !== "redactor"; if (v.hidden) return;
-  v.replaceChildren(
-    h("label", { className: "linea" }, h("b", { textContent: "Recibe la información del negocio" }), h("input", { type: "checkbox", checked: !aCiegas(m), disabled: !!corrida, onchange: (e) => { m.informado = e.target.checked; cambio(); vigilar(); v.querySelector("input").focus(); } })),
-    h("textarea", { value: negocio(), maxLength: 1500, rows: 5, ariaLabel: tr("Información del negocio"), disabled: !!corrida || aCiegas(m), onchange: (e) => { const t = e.target.value.trim(); opciones.negocio = t === tr(NEGOCIO) ? "" : t; e.target.value = negocio(); localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); } }),
-    h("p", { className: "suave", textContent: aCiegas(m) ? "Sin esta información, las consultas quedan pendientes para el equipo." : simulada() ? "La comparten todos los Redactores. La IA simulada solo entiende horario, envíos, pagos y mochilas." : "La comparten todos los Redactores. Si falta un dato, la consulta queda pendiente para el equipo." }));
+  const v = $("v-negocio"); v.hidden = m.tipo !== "informacion" && !(m.tipo === "redactor" && !actual().libre); if (v.hidden) return;
+  v.replaceChildren(h("h4", { textContent: "Información del negocio" }),
+    h("textarea", { value: negocio(), maxLength: 1500, rows: 5, ariaLabel: tr("Información del negocio"), disabled: !!corrida, onchange: (e) => { const t = e.target.value.trim(); opciones.negocio = t === tr(NEGOCIO) ? "" : t; e.target.value = negocio(); localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); } }),
+    h("p", { className: "suave", textContent: simulada() ? "Horarios, envíos, pagos, productos, quiénes son. La IA simulada solo entiende horario, envíos, pagos y mochilas." : "Horarios, envíos, pagos, productos, quiénes son. Si falta un dato, la consulta queda pendiente para el equipo." }));
 }
 // La Entrada muestra qué dicen los clientes y de dónde salen; el Camión, qué recibió cada uno.
 function pintarMensajes(m) {
@@ -424,7 +442,7 @@ function pintarMensajes(m) {
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
 function vigilar() {
   const m = abierta; if (!m) return;
-  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.informado, m.cupo, devoluciones.length, papelera.map((x) => x.ticket), dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
+  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.cupo, devoluciones.length, papelera.map((x) => x.ticket), dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
   if (nueva !== huella) {
     huella = nueva; pintarEstado($("v-estado"), estado);
     const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombreDe(v)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });
@@ -469,7 +487,7 @@ function codigo() {
   }
   return nombresEnCodigo(l.join("\n"));
 }
-function irA(n) { detener(); nivel = n; ultimos = []; $("resultado").hidden = true; herramienta = null; guardar(); actualizar(); }
+function irA(n) { detener(); nivel = n; ultimos = []; $("resultado").hidden = true; herramienta = null; if (!conInformacion && actual().libre) { ponerInformacion(); cambio(); } guardar(); actualizar(); }
 
 function pintarTiempo() {
   for (const b of $("tiempo").children) { const v = Number(b.dataset.v); b.setAttribute("aria-pressed", v ? !pausa && v === velocidad : pausa); if (!v) b.disabled = !corrida; }
@@ -601,7 +619,7 @@ function dibujar() {
   }
   // Los nombres van después de todas las máquinas, para que ninguna los tape.
   for (const m of maquinas) {
-    cartel(g, m.clase ? tr(CLASES[m.clase].clase) : aCiegas(m) ? tr("Redactor sin datos") : nombre(m.tipo), m.x * T + 48, m.y * T + 110);
+    cartel(g, m.clase ? tr(CLASES[m.clase].clase) : nombre(m.tipo), m.x * T + 48, m.y * T + 110);
     for (const p of TIPOS[m.tipo].puertos) if (PUERTO[p]) { const q = posPuerto(m, p); cartel(g, tr(PUERTO[p]), q.x + (filaPuerto(m, p) === 1 ? 50 : 20), q.y + [-25, 0, 25][filaPuerto(m, p)], { px: 13 }); }
   }
   if (quitando) { const { x: a, y: b } = quitando.en; g.fillStyle = "#171513"; g.fillRect(a - 32, b - 30, 64, 11); g.fillStyle = "#ff7a62"; g.fillRect(a - 30, b - 28, 60 * Math.min(1, quitando.t / .4), 7); }

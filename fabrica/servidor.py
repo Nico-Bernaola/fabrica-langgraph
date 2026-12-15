@@ -95,10 +95,9 @@ Id = Field(pattern=r"^[a-z]+[0-9]{0,4}$")
 
 class Maquina(BaseModel):
     id: str = Id
-    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor", "filtro", "papelera", "limite"]
+    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor", "filtro", "papelera", "limite", "informacion"]
     clase: Literal["pedidos", "stock", "envios", "clientes"] = "pedidos"  # solo la usa el Buscador
     cupo: int = Field(CUPO, ge=1, le=100)  # solo lo usa el Límite: mensajes por persona y por día
-    informado: bool = True  # solo lo usa el Redactor: si recibe la información del negocio
 
 
 class Cinta(BaseModel):
@@ -115,6 +114,7 @@ class Envio(BaseModel):
     cliente: str = Field("", max_length=60)
     mensaje: str = Field(min_length=1, max_length=400)
     negocio: str = Field("", max_length=1500)
+    negocio_incluido: bool = False  # niveles sin la máquina Información: el mensaje ya entra con ella
     rescatado: bool = False  # vuelve a entrar desde la Papelera
     simulado: bool = False  # sandbox y niveles sin IA
     idioma: Literal["es", "en"] = "es"
@@ -195,11 +195,10 @@ def enviar(envio: Envio):
     hilo = uuid.uuid4().hex
     try:
         grafo = construir(maquinas, cintas, envio.simulado, {m.id: m.clase for m in envio.maquinas}, memoria_de(envio.dia or hilo),
-                          {m.id for m in envio.maquinas if m.tipo == "redactor" and not m.informado},
-                          {m.id: m.cupo for m in envio.maquinas})
+                          {m.id: m.cupo for m in envio.maquinas}, envio.negocio.strip())
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
-    return transmitir(grafo, {"ticket": envio.ticket or hilo, "dia": envio.dia or hilo, "cliente": envio.cliente, "mensaje": envio.mensaje, "rescatado": envio.rescatado, "idioma": envio.idioma, "negocio": envio.negocio.strip(), "tokens": 0}, hilo)
+    return transmitir(grafo, {"ticket": envio.ticket or hilo, "dia": envio.dia or hilo, "cliente": envio.cliente, "mensaje": envio.mensaje, "rescatado": envio.rescatado, "idioma": envio.idioma, "negocio": envio.negocio.strip() if envio.negocio_incluido else "", "tokens": 0}, hilo)
 
 
 @app.post("/api/decidir")
