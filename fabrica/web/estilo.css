@@ -171,3 +171,4 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 /* Lo que el Redactor sabe del negocio */
 #v-negocio textarea { width: 100%; min-height: 118px; resize: vertical; font: inherit; color: inherit; background: var(--hueco); border: 2px solid #55504a; border-radius: 3px; padding: 8px 10px; } #v-negocio textarea:disabled { opacity: .55; }
 #v-negocio .suave { margin-top: 6px; }
+.charlas p.pendiente { color: var(--naranja); font-weight: 700; margin-top: 6px; }

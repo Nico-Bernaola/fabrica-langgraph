@@ -109,6 +109,8 @@ En todo panel con un mensaje van arriba, y sin scroll, quién escribe, qué dijo
 
 Es un solo texto para toda la fábrica (`opciones.negocio`; vacío quiere decir el de ejemplo, `NEGOCIO`). Viaja en cada pedido y queda en `Ficha.negocio`. Cada Redactor tiene `informado`; las partidas viejas no lo tienen y se toma como verdadero. A los que no lo reciben, `construir()` los envuelve con `_sin_negocio()`. El Redactor anota `informado` en la ficha: dice qué recibió, no si la respuesta es cierta.
 
+Al cliente nunca se le dice «no tengo ese dato»: fue un pedido de quien lo encargó. Si falta algo, el Redactor le avisa que lo consulta con el equipo y anota `pendiente` (la IA lo indica empezando con la palabra PENDIENTE, que se quita). Se descartó frenar el caso para preguntarle al jugador: era demasiado para lo que resuelve.
+
 La IA simulada contesta con el renglón que habla del mismo tema (`TEMAS`). No agregarle un buscador de verdad.
 
 ### Reclamos repetidos

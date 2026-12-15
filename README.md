@@ -82,7 +82,7 @@ El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o
 
 Al seleccionar un Redactor se ve un texto con el horario, los envíos y los pagos. Puedes cambiarlo por el de tu negocio, o apagar el interruptor para que ese Redactor no lo reciba. En cada mensaje figura si la IA lo recibió.
 
-La IA tiene la orden de decir «no tengo ese dato» cuando algo no está. Eso reduce los inventos, pero no los elimina: lo importante, como pagar, lo decide siempre el código. Con IA real, el texto se envía a tu proveedor: no pongas claves ni datos privados.
+Si falta un dato, la IA le avisa al cliente que lo consulta con el equipo y el caso queda marcado como **pendiente**: alguien tiene que responderle. Agrega el dato al texto para la próxima vez. Eso reduce los inventos, pero no los elimina: lo importante, como pagar, lo decide siempre el código. Con IA real, el texto se envía a tu proveedor: no pongas claves ni datos privados.
 
 ## Conectar tu IA
 

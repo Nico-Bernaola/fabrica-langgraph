@@ -76,6 +76,7 @@ class Ficha(TypedDict, total=False):
     ya_devuelto: str | None  # el ticket en el que ya se había pagado este pedido
     respuesta: str
     informado: bool  # si el Redactor recibió la información del negocio
+    pendiente: bool  # faltaba un dato: el equipo tiene que responderle al cliente
     puerto: str  # por qué salida se va de la máquina
     tokens: Annotated[int, operator.add]
 
@@ -178,12 +179,20 @@ def caja(ficha: Ficha, store: BaseStore):
     return {"reembolsado": pago, "ya_devuelto": None if pago else primero, "puerto": "sale"}
 
 
+# Lo que recibe el cliente cuando falta un dato. Nunca «no sé»: alguien lo consulta y le responde.
+CONSULTAR = {
+    "es": "¡Gracias por escribirnos! Quiero darte el dato exacto: lo consulto con el equipo y te respondemos por aquí.",
+    "en": "Thanks for writing! I want to give you the exact answer: I'm checking with the team and we'll reply to you here.",
+}
+
+
 def redactor(ficha: Ficha):
     pedido = ficha.get("pedido")
-    hechos = [
-        f"Pedido: {pedido['producto']}, ${pedido['precio']}, entrega: {pedido['entrega']}" if pedido else "Pedido: no se buscó",
-        f"Dinero devuelto: {'sí' if ficha.get('reembolsado') else 'no'}",
-    ]
+    hechos = [f"Dinero devuelto: {'sí' if ficha.get('reembolsado') else 'no'}"]
+    if pedido:
+        hechos.append(f"Pedido {pedido['numero']}: {pedido['producto']}, ${pedido['precio']}, entrega: {pedido['entrega']}")
+    elif "pedido" in ficha and _numero(ficha):
+        hechos.append(f"Pedido {_numero(ficha)}: no existe ninguno con ese número")
     if ficha.get("cliente"):
         hechos.append(f"Cliente: {ficha['cliente']}")
     if "stock" in ficha:
@@ -202,11 +211,18 @@ def redactor(ficha: Ficha):
         "Atiendes una tienda. Contesta al cliente en una o dos oraciones, "
         f"en {'inglés' if ficha['idioma'] == 'en' else 'español neutro, tratándolo de tú,'} y sin Markdown. "
         "Usa solo estos datos y no prometas nada que no figure. "
-        "Si la respuesta no está en los datos, di que no tienes ese dato. No lo inventes ni lo supongas.\n"
+        "No inventes ni supongas. Si falta un dato para contestar, empieza con la palabra PENDIENTE, contesta lo que sí figure "
+        "y, con amabilidad, dile que consultas el resto con el equipo y que le responden por aquí. "
+        "Nunca le digas que no sabes, que no tienes la información o que no puedes verla.\n"
         f"Información del negocio:\n{ficha.get('negocio') or 'no la recibiste'}\n\nEste caso:\n" + "\n".join(hechos),
         ficha["mensaje"], 120,
     )
-    return {"respuesta": texto, "informado": bool(ficha.get("negocio")), "puerto": "sale", "tokens": tokens}
+    marca = re.match(r"[\s*_\[]*(PENDIENTE|PENDING)\b[\s*_\].:,-]*", texto)  # a veces la traduce o la pone en negrita
+    if marca:
+        texto = texto[marca.end():] or CONSULTAR[ficha["idioma"]]
+    # Si olvidó la palabra pero prometió consultarlo con el equipo, también es un pendiente.
+    pendiente = bool(marca or re.search(r"\b(equipo|team)\b", texto.lower()))
+    return {"respuesta": texto, "pendiente": pendiente, "informado": bool(ficha.get("negocio")), "puerto": "sale", "tokens": tokens}
 
 
 # Versión de mentira de las máquinas con IA, para el sandbox y los niveles sin IA: no usan la red ni tokens.
@@ -274,9 +290,12 @@ def redactor_simulado(ficha: Ficha):
                      else "Recibimos tu reclamo, pero todavía no hicimos ninguna devolución.")
     elif ficha.get("stock") or ficha.get("envio"):
         respuesta = " ".join(_contar_stock(ficha.get("stock"), ingles) + _contar_envio(ficha.get("envio"), ingles))
+    elif pedido:
+        respuesta = (f"Your order {pedido['numero']} ({pedido['producto'].lower()}): {pedido['entrega']}." if ingles
+                     else f"Tu pedido {pedido['numero']} ({pedido['producto'].lower()}): {pedido['entrega']}.")
     else:
-        respuesta = _del_negocio(ficha) or ("Sorry, I don't have that information." if ingles else "Lo siento, no tengo ese dato.")
-    return {"respuesta": respuesta, "informado": bool(ficha.get("negocio")), "puerto": "sale"}
+        respuesta = _del_negocio(ficha) or CONSULTAR[ficha["idioma"]]
+    return {"respuesta": respuesta, "pendiente": respuesta == CONSULTAR[ficha["idioma"]], "informado": bool(ficha.get("negocio")), "puerto": "sale"}
 
 
 SIMULADAS = {"clasificador": clasificador_simulado, "redactor": redactor_simulado}

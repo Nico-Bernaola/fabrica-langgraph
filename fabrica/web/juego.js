@@ -270,9 +270,9 @@ function cerrar() {
   const todos = corrida.todos, mal = todos.filter((m) => m.problema), n = actual(); corrida = null;
   const caja = $("resultado");
   if (n.libre) {
-    const m = todos[0], copias = todos.filter((x) => copia(x.ficha)).length, flojos = todos.filter((x) => x.problema || !x.ficha.respuesta);
+    const m = todos[0], copias = todos.filter((x) => copia(x.ficha)).length, dudas = todos.filter((x) => x.ficha.pendiente).length, flojos = todos.filter((x) => x.problema || !x.ficha.respuesta);
     if (todos.length > 1) caja.replaceChildren(h("h2", { textContent: flojos.length ? tr("{} de {} quedaron sin respuesta", flojos.length, todos.length) : tr("Los {} recibieron respuesta", todos.length) }),
-      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) + (copias ? ` ${tr("Repetidos detectados: {}.", copias)}` : "") }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
+      h("p", { textContent: tr("Devoluciones hechas: {}.", todos.filter((x) => x.ficha.reembolsado).length) + (copias ? ` ${tr("Repetidos detectados: {}.", copias)}` : "") + (dudas ? ` ${tr("Pendientes de responder: {}.", dudas)}` : "") }), charlas([...flojos, ...todos.filter((x) => !flojos.includes(x))]), boton("Continuar", () => (caja.hidden = true)));
     else caja.replaceChildren(h("h2", { textContent: m.problema ? "El mensaje se detuvo" : "Respuesta al cliente" }), charlas(todos), boton("Continuar", () => (caja.hidden = true)));
   } else if (mal.length) {
     caja.replaceChildren(h("h2", { textContent: tr("{} de {} con errores", mal.length, todos.length) }), charlas(mal), boton("Corregir la fábrica", () => (caja.hidden = true)));
@@ -288,10 +288,13 @@ let ultimos = [];
 const emisor = (m) => m.cliente || tr("Tú"), clase = (m) => m.es ?? m.ficha?.tipo;
 const rotulo = (m) => [m.ficha.ticket, emisor(m), clase(m) && tr(clase(m))].filter(Boolean).join(", ");
 const caso = (m) => h("div", { className: "caso" }, m.ficha && h("b", { textContent: m.ficha.ticket }), h("span", { textContent: emisor(m) }), h("i", { className: clase(m) ?? "", textContent: clase(m) ?? "sin clasificar" }));
+// El cliente dio un número de pedido y no pasó por un Buscador de pedidos.
+const faltaBuscar = (f) => /\b\d{4}\b/.test(f.mensaje) && f.pedido === undefined;
 // Cada caso completo: de quién es, qué dijo y qué recibió.
 const charlas = (ms) => h("ul", { className: "charlas" }, ...ms.map((m) => h("li", { className: m.problema || !m.ficha.respuesta ? "mal" : "" },
   caso(m), h("small", { textContent: "El cliente dice" }), h("p", { textContent: m.texto }),
   m.ficha.respuesta && h("small", { textContent: m.entregado ? "Respuesta recibida" : "Respuesta escrita, sin entregar" }), m.ficha.respuesta && h("p", { textContent: m.ficha.respuesta }),
+  m.ficha.pendiente && h("p", { className: "pendiente", textContent: faltaBuscar(m.ficha) ? "Pendiente: ningún Buscador consultó ese pedido" : "Pendiente: falta un dato para contestar" }),
   (m.problema || !m.ficha.respuesta) && h("p", { className: "problema", textContent: m.problema ?? "Ningún Redactor escribió una respuesta" }))));
 const boton = (texto, accion, clase = "") => h("div", { className: "fila" }, h("button", { type: "button", textContent: texto, onclick: accion, className: clase }));
 
@@ -310,7 +313,7 @@ function pista() {
 }
 // Lo que importa primero: quién escribe, qué dijo y qué se le contestó. Después, solo los datos que ya tiene.
 function ficha(f) {
-  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Información del negocio", f.informado == null ? null : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
+  const datos = [...Object.values(HALLAZGO).map((b) => [b.titulo, hallado(f, b)]), ["Pendiente", !f.pendiente ? null : faltaBuscar(f) ? "Ningún Buscador consultó ese pedido" : "El equipo debe responderle"], ["Información del negocio", f.informado == null ? null : f.informado ? "La IA la recibió" : "La IA no la recibió"], ["Repetido", copia(f)], ["Revisión", f.aprobado == null ? null : f.aprobado ? "Aprobado" : "Rechazado"], ["Dinero devuelto", f.reembolsado == null ? null : f.reembolsado ? "Sí" : "No"]];
   const fila = (k, v, clase = "") => h("div", { className: clase }, h("dt", { textContent: k }), h("dd", { textContent: v }));
   return h("div", {}, caso({ cliente: f.cliente, ficha: f }), h("dl", { className: "ficha" }, fila("El cliente dice", f.mensaje), fila("Respuesta", f.respuesta || "Todavía no tiene respuesta", f.respuesta ? "respuesta" : "falta"), ...datos.filter(([, v]) => v).map(([k, v]) => fila(k, v))));
 }
@@ -355,7 +358,7 @@ function pintarNegocio(m) {
   v.replaceChildren(
     h("label", { className: "linea" }, h("b", { textContent: "Recibe la información del negocio" }), h("input", { type: "checkbox", checked: !aCiegas(m), disabled: !!corrida, onchange: (e) => { m.informado = e.target.checked; cambio(); vigilar(); v.querySelector("input").focus(); } })),
     h("textarea", { value: negocio(), maxLength: 1500, rows: 5, ariaLabel: tr("Información del negocio"), disabled: !!corrida || aCiegas(m), onchange: (e) => { const t = e.target.value.trim(); opciones.negocio = t === tr(NEGOCIO) ? "" : t; e.target.value = negocio(); localStorage.setItem("fabrica-ajustes", JSON.stringify(opciones)); } }),
-    h("p", { className: "suave", textContent: aCiegas(m) ? "Sin esta información, la IA debe contestar que no tiene el dato." : simulada() ? "La comparten todos los Redactores. La IA simulada solo entiende horario, envíos, pagos y mochilas." : "La comparten todos los Redactores. Si un dato no está aquí, la IA debe contestar que no lo tiene." }));
+    h("p", { className: "suave", textContent: aCiegas(m) ? "Sin esta información, las consultas quedan pendientes para el equipo." : simulada() ? "La comparten todos los Redactores. La IA simulada solo entiende horario, envíos, pagos y mochilas." : "La comparten todos los Redactores. Si falta un dato, la consulta queda pendiente para el equipo." }));
 }
 // La Entrada muestra qué dicen los clientes y de dónde salen; el Camión, qué recibió cada uno.
 function pintarMensajes(m) {

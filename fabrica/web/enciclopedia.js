@@ -16,7 +16,7 @@ export const COSAS = {
   clasificador: { nombre: "Clasificador", ia: true, que: "Una IA que lee el mensaje y elige por cuál de sus dos salidas enviarlo.",
     lee: ["mensaje"], da: ["tipo"], tiempo: "1,1 s, o lo que tarde la IA", gasto: "Unos 60 tokens (fragmentos de palabra) por mensaje",
     salidas: [["consulta", "preguntas comunes"], ["reclamo", "el cliente pide una devolución"]],
-    ojo: "Conecta las dos salidas. Si una queda suelta, sus mensajes se pierden.",
+    ojo: "Reclamo es solo cuando piden dinero: preguntar por un pedido es una consulta. Conecta las dos salidas, o los mensajes se pierden.",
     real: "La recepción que deriva cada caso al área correcta.", codigo: 'add_conditional_edges("clasificador", …)', con: ["redactor", "buscador"] },
   buscador: { nombre: "Buscador", que: "Consulta un sistema de la tienda y anota el resultado en el mensaje.",
     lee: ["mensaje"], da: ["pedido", "stock", "envio", "historial"], tiempo: "0,8 s",
