@@ -139,6 +139,8 @@ Los separa el Clasificador, porque ya lee cada mensaje: otra máquina con IA ser
 
 `papelera()` no tiene salidas ni usa IA: el caso termina ahí. La lista vive en el navegador (`papelera` en `juego.js`, se guarda con la partida, máximo `EN_PAPELERA`) y es una sola para todas las Papeleras. Nada se destruye solo: fue un pedido de quien lo encargó.
 
+Está separada por motivo, y el motivo es la salida por la que llegó (`por`; en las partidas viejas se deduce en `motivo()`). Una copia muestra además qué pasó con su original (`original`, lo anota `anotarRespuesta()`): sin ese dato no se puede saber si destruirla deja a alguien sin respuesta. Una salida nueva que suela ir a la Papelera se suma a `MOTIVOS`; si no, cae en «Otros».
+
 Recuperar manda el mensaje otra vez desde la Entrada, con el mismo ticket y `rescatado`. Con esa marca el Clasificador no puede elegir `basura`: si no, la IA contradiría a la persona y el mensaje daría vueltas. No se usó `interrupt()` porque el caso tendría que seguir desde el principio, no desde la Papelera, y se perdería al reiniciar el servidor.
 
 La máquina se llamó `trituradora` un rato. `cargar()` traduce ese nombre en las partidas guardadas.

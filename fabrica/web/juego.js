@@ -293,6 +293,21 @@ async function escuchar(m, url, cuerpo, signal) {
 let ticket = 100; // el último número dado
 let papelera = [], rompiendo = 0; // lo que espera que el jugador lo recupere o lo destruya, y hasta cuándo se ve la destrucción
 const EN_PAPELERA = 50;
+// Por qué está ahí: lo dice la salida por la que llegó. En las partidas viejas no se guardaba, y se deduce.
+const MOTIVOS = [
+  { id: "repetido", de: "filtro", titulo: "Repetidos", nota: "La misma persona ya lo había enviado. Si el original tiene respuesta, puedes destruirlo." },
+  { id: "basura", de: "clasificador", titulo: "Basura", nota: "Lo decidió la IA y puede equivocarse. Si es un cliente, recupéralo." },
+  { id: "excedido", de: "limite", titulo: "Pasaron el límite", nota: "Esa persona ya usó sus mensajes del día. Recupera los que importen." },
+  { id: "otro", titulo: "Otros", nota: "Los enviaste aquí desde otra salida." }];
+let pestaña = null; // el motivo que se está mirando
+const motivo = (x) => (x.por ? (MOTIVOS.some((g) => g.id === x.por) ? x.por : "otro") : x.excedido ? "excedido" : x.repetido ? "repetido" : "basura");
+// De cada ticket terminado, si el cliente recibió respuesta. Es lo que hace falta saber para destruir una copia.
+const respondidos = new Map();
+function anotarRespuesta(m) {
+  const t = m.ficha.ticket, si = !!(m.entregado && m.ficha.respuesta), copias = papelera.filter((x) => x.repetido?.ticket === t); respondidos.set(t, si);
+  for (const x of copias) x.original = si; if (copias.length) guardar();
+}
+const original = (x) => (papelera.some((o) => o.ticket === x.repetido.ticket) ? "El original también está en la papelera. Revisa ese primero." : x.original === "destruido" ? "Ya destruiste el original. Este dice lo mismo." : x.original === true ? "El original ya tiene respuesta." : x.original === false ? "El original quedó sin respuesta. Conviene recuperar este." : corrida?.todos.some((o) => o.ficha.ticket === x.repetido.ticket) ? "El original todavía está en la fábrica." : null);
 const armar = (m) => ({ ...m, ficha: { ticket: m.ticket ?? `T-${++ticket}`, cliente: m.cliente ?? "", mensaje: m.texto, rescatado: m.rescatado }, resultados: [], tokens: 0 });
 // Los casos de un mismo «día» comparten memoria: así la fábrica reconoce un reclamo repetido.
 // Empieza otro al iniciar una tanda nueva. Los mensajes que escribe el jugador, de a uno, siguen en el mismo.
@@ -324,7 +339,7 @@ function recuperar(x) {
   $("ventana").close(); if (!corrida) return; // faltaba una cinta: el mensaje sigue en la Papelera
   papelera = papelera.filter((p) => p !== x); sonar("unir"); guardar(); actualizar();
 }
-function destruir(xs) { papelera = papelera.filter((p) => !xs.includes(p)); rompiendo = performance.now() + 900; sonar("quitar"); guardar(); }
+function destruir(xs) { papelera = papelera.filter((p) => !xs.includes(p)); for (const x of papelera) if (xs.some((o) => o.ticket === x.repetido?.ticket)) x.original = "destruido"; rompiendo = performance.now() + 900; sonar("quitar"); guardar(); }
 function detener() { if (corrida) ultimos = corrida.todos; corrida?.control.abort(); corrida = null; pausa = false; empezarDia(); globos = {}; for (const m of maquinas) m.dentro = null; for (const c of cintas) c.lleva = []; flotantes = []; $("decision").hidden = true; elegir(null); actualizar(); }
 
 function flotar(f) {
@@ -335,6 +350,7 @@ function terminar(m, x, y, error) {
   if (error) m.error = error;
   m.listo = true; if (!corrida?.muestra) setTimeout(() => sonar(m.problema ? "mal" : "bien")); m.problema = tr(problema(m, actual()));
   if (corrida?.muestra) return;
+  anotarRespuesta(m);
   if (m.problema || !m.ficha.descartado) flotar({ x, y, texto: m.problema ? "✗ " + (m.problema.length > 44 ? tr("Error") : m.problema) : actual().libre ? "Entregado" : "✓ Resuelto", color: m.problema ? "#ff9b87" : "#a5ec86", t: 0 });
   actualizar();
 }
@@ -351,7 +367,7 @@ function avanzar(dt) {
     if (m && m.d >= ci.via.largo - .5) {
       if (!destino) { const p = ci.via.puntos.at(-1); ci.lleva.shift(); terminar(m, p.x, p.y - 22, tr("La cinta no llega a ninguna máquina")); }
       else if (destino.id === "salida") { ci.lleva.shift(); m.entregado = true; if (!c.muestra) globos.salida = { titulo: rotulo(m), texto: m.ficha.respuesta ?? tr("(sin respuesta)"), t: 0 }; terminar(m, (destino.x + 1.5) * T, destino.y * T - 8); }
-      else if (!destino.dentro) { ci.lleva.shift(); destino.dentro = m; m.t = 0; }
+      else if (!destino.dentro) { ci.lleva.shift(); destino.dentro = m; m.t = 0; m.por = ci.puerto; }
     }
   }
   for (const q of maquinas) {
@@ -369,7 +385,7 @@ function avanzar(dt) {
       } else if (m.fallo && !m.resultados.length) { q.dentro = null; terminar(m, cx, cy, m.fallo); }
     } else {
       const sale = cintaDe(q.id, m.puerto);
-      if (m.ficha.descartado) { if (!c.muestra) { papelera = [{ ticket: m.ficha.ticket, cliente: m.ficha.cliente, texto: m.texto, tipo: m.ficha.tipo, repetido: m.ficha.repetido, excedido: m.ficha.excedido }, ...papelera].slice(0, EN_PAPELERA); guardar(); } q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8); }
+      if (m.ficha.descartado) { if (!c.muestra) { papelera = [{ por: m.por, original: respondidos.get(m.ficha.repetido?.ticket), ticket: m.ficha.ticket, cliente: m.ficha.cliente, texto: m.texto, tipo: m.ficha.tipo, repetido: m.ficha.repetido, excedido: m.ficha.excedido }, ...papelera].slice(0, EN_PAPELERA); guardar(); } q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8); }
       else if (!sale) { q.dentro = null; m.procesado = false; terminar(m, (q.x + 1.5) * T, q.y * T - 8, PUERTO[m.puerto] ? tr("{}: la salida «{}» no tiene cinta", nombre(q.tipo), tr(PUERTO[m.puerto])) : tr("{}: la salida no tiene cinta", nombre(q.tipo))); }
       else if (!(sale.lleva.at(-1)?.d < SEPARACION)) { q.dentro = null; m.procesado = false; m.d = 0; sale.lleva.push(m); }
     }
@@ -398,7 +414,7 @@ let ultimos = [];
 // De quién es un caso. En los niveles se sabe qué es; con un mensaje propio, recién cuando pasa por un Clasificador.
 const emisor = (m) => m.cliente || tr("Sin cuenta"), clase = (m) => (actual().azar ? m.ficha?.tipo ?? m.es : m.es ?? m.ficha?.tipo); // en el sandbox se ve lo que decidió el Clasificador, acierte o no
 const rotulo = (m) => [m.ficha.ticket, emisor(m), clase(m) && tr(clase(m))].filter(Boolean).join(", ");
-const caso = (m) => h("div", { className: "caso" }, m.ficha && h("b", { textContent: m.ficha.ticket }), h("span", { textContent: emisor(m) }), h("i", { className: clase(m) ?? "", textContent: clase(m) ?? "sin clasificar" }));
+const caso = (m, si_no = "sin clasificar") => h("div", { className: "caso" }, m.ficha && h("b", { textContent: m.ficha.ticket }), h("span", { textContent: emisor(m) }), h("i", { className: clase(m) ?? "", textContent: clase(m) ?? si_no }));
 // El cliente dio un número de pedido y no pasó por un Buscador de pedidos.
 const faltaBuscar = (f) => /\b\d{4}\b/.test(f.mensaje) && f.pedido === undefined;
 // Cada caso completo: de quién es, qué dijo y qué recibió.
@@ -492,11 +508,17 @@ function pintarMensajes(m) {
   }
   if (m.tipo === "papelera") {
     const seguir = () => { vigilar(); (v.querySelector("button:enabled") ?? $("ventana").querySelector(".cerrar")).focus(); };
-    v.replaceChildren(h("h4", { textContent: "Por revisar" }), h("p", { className: "suave", textContent: !papelera.length ? "La papelera está vacía." : n.libre ? "La IA puede equivocarse. Si es un cliente, recupéralo: vuelve a la Entrada y ya no se toma como basura." : "Para recuperar mensajes, ve al modo libre." }),
-      papelera.length ? h("ul", { className: "charlas" }, ...papelera.map((x) => h("li", { className: "espera" }, caso({ cliente: x.cliente, ficha: x }), h("p", { textContent: x.texto }), (copia(x) || x.excedido) && h("p", { className: "suave", textContent: copia(x) ?? "Superó el límite de mensajes por persona." }),
-        h("div", { className: "fila" }, h("button", { type: "button", textContent: "Recuperar", disabled: !n.libre, onclick: () => recuperar(x) }), h("button", { type: "button", className: "no", textContent: "Destruir", onclick: () => { destruir([x]); seguir(); } }))))) : "",
-      papelera.length > 1 ? h("div", { className: "fila" }, h("button", { type: "button", id: "destruir-todo", textContent: tr("Destruir los {}", papelera.length) })) : "");
-    const b = $("destruir-todo"); if (b) { armados.delete(b); const xs = papelera; confirmar(b, "¿Confirmar? No se puede deshacer", () => { destruir(xs); seguir(); }); }
+    const grupos = MOTIVOS.map((g) => ({ ...g, xs: papelera.filter((x) => motivo(x) === g.id) })).filter((g) => g.xs.length);
+    const uno = (x) => h("li", { className: "espera" }, caso({ cliente: x.cliente, ficha: x }, PUERTO[motivo(x)]), h("p", { textContent: x.texto }),
+      motivo(x) === "otro" && PUERTO[x.por] && h("p", { className: "suave", textContent: tr("Llegó por la salida «{}».", tr(PUERTO[x.por])) }), copia(x) && h("p", { className: "suave", textContent: copia(x) }), copia(x) && original(x) && h("p", { className: x.original === true ? "resuelto" : "pendiente", textContent: original(x) }),
+      h("div", { className: "fila" }, h("button", { type: "button", textContent: "Recuperar", disabled: !n.libre, onclick: () => recuperar(x) }), h("button", { type: "button", className: "no", textContent: "Destruir", onclick: () => { destruir([x]); seguir(); } })));
+    const todos = (xs) => { const b = h("button", { type: "button", textContent: tr("Destruir los {}", xs.length) }); confirmar(b, "¿Confirmar? No se puede deshacer", () => { destruir(xs); seguir(); }); return b; };
+    const g = grupos.find((x) => x.id === pestaña) ?? grupos[0];
+    if (!g) return v.replaceChildren(h("h4", { textContent: "Por revisar" }), h("p", { className: "suave", textContent: "La papelera está vacía." }));
+    v.replaceChildren(h("h4", { textContent: "Por revisar" }),
+      h("div", { className: "motivos" }, ...grupos.map((x) => { const b = h("button", { type: "button", onclick: () => { pestaña = x.id; pintarMensajes(m); v.querySelector("[aria-pressed=true]").focus(); } }, x.de && icono(x.de, 26), h("span", { textContent: `${tr(x.titulo)}: ${x.xs.length}` })); b.setAttribute("aria-pressed", x === g); return b; })),
+      h("p", { className: "suave", textContent: g.nota }), h("ul", { className: "charlas" }, ...g.xs.map(uno)), g.xs.length > 1 && h("div", { className: "fila" }, todos(g.xs)) || "",
+      h("p", { className: "suave", textContent: n.libre ? "Lo que recuperas vuelve a la Entrada, y ninguna máquina lo manda otra vez aquí por el mismo motivo." : "Para recuperar mensajes, ve al modo libre." }));
     return;
   }
   if (m.id === "salida") {
@@ -511,7 +533,7 @@ function pintarMensajes(m) {
 // Mientras la ventana está abierta, la fábrica sigue andando y la ventana lo muestra.
 function vigilar() {
   const m = abierta; if (!m) return;
-  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.cupo, devoluciones.length, papelera.map((x) => x.ticket), dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
+  const estado = estadoDe(m), trabaja = estado[1] === "Trabajando", nueva = JSON.stringify([estado, m.dentro?.ficha, opciones.idioma, (corrida?.todos ?? ultimos).map((x) => !!x.listo), corrida?.porSalir.length, m.clase, m.cupo, devoluciones.length, papelera.map((x) => [x.ticket, x.original]), dia, cintas.map((c) => [c.desde, c.puerto, c.hasta]), !!corrida]);
   if (nueva !== huella) {
     huella = nueva; pintarEstado($("v-estado"), estado);
     const vecino = (id) => { const v = buscar(id); return h("span", { className: "vecino" }, icono(v.tipo, 34), nombreDe(v)); }, falta = () => h("span", { className: "vecino falta", textContent: "sin cinta" });

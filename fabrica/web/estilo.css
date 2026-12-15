@@ -114,6 +114,7 @@ ul.datos { list-style: none; display: grid; gap: 5px; } .datos li { display: fle
 .charlas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: min(340px, 42dvh); overflow: auto; }
 .charlas li, #resultado .charlas li { background: var(--hueco); border-left: 5px solid var(--verde); border-radius: 3px; padding: 9px 12px; } .charlas li.mal, #resultado .charlas li.mal { border-color: var(--rojo); } .charlas li.espera { border-color: var(--luz); }
 .charlas p { overflow-wrap: anywhere; } .charlas small { display: block; font-size: 14px; color: var(--suave); } .charlas p + small { margin-top: 6px; } .charlas .mal p.problema { color: var(--rojo); font-weight: 700; margin-top: 6px; }
+.motivos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } .motivos button { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--hueco); } .motivos button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--naranja); } .charlas + .suave, .fila + .suave { margin-top: 10px; }
 #v-mensajes .suave { margin-bottom: 8px; } #v-mensajes .fila { margin-top: 8px; } #resultado .charlas { margin-top: 14px; }
 
 .marco { padding: 0; overflow: hidden; } .marco[open] { display: flex; } .marco > div { flex: 1; min-width: 0; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
@@ -171,7 +172,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; text-align: cent
 /* Lo que el Redactor sabe del negocio */
 #v-negocio textarea { width: 100%; min-height: 118px; resize: vertical; font: inherit; color: inherit; background: var(--hueco); border: 2px solid #55504a; border-radius: 3px; padding: 8px 10px; } #v-negocio textarea:disabled { opacity: .55; }
 #v-negocio .suave { margin-top: 6px; }
-.charlas p.pendiente { color: var(--naranja); font-weight: 700; margin-top: 6px; }
+.charlas p.resuelto { color: var(--verde); font-weight: 700; margin-top: 6px; } .charlas p.pendiente { color: var(--naranja); font-weight: 700; margin-top: 6px; }
 
 /* IA simulada o real */
 #tipo-ia { display: flex; gap: 2px; flex: none; } #tipo-ia button { padding: 0 12px; } #tipo-ia [aria-pressed=true]:disabled { opacity: 1; }

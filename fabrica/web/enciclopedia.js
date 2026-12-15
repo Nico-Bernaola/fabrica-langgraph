@@ -29,7 +29,7 @@ export const COSAS = {
     lee: ["mensaje"], da: ["repetido"], tiempo: "0,5 s", salidas: [["nuevo", "es la primera vez que llega"], ["repetido", "ya hay un ticket por lo mismo"]],
     ojo: "Antes del Clasificador, solo frena copias: el mismo texto de la misma persona. En la salida «reclamo», también reconoce el mismo pedido aunque cambien las palabras. Las consultas ya clasificadas pasan siempre.", uso: "Tiene dos lugares posibles. Primero de todo, para no gastar IA en copias: envía «repetido» a una Papelera. O en la salida «reclamo» del Clasificador: envía «repetido» al Redactor. Puedes usar los dos.",
     real: "El control que evita atender y pagar dos veces el mismo caso.", codigo: 'compile(store=memoria)', con: ["clasificador", "papelera", "redactor"] },
-  papelera: { nombre: "Papelera", que: "Guarda los mensajes basura hasta que decidas: recuperarlos o destruirlos.",
+  papelera: { nombre: "Papelera", que: "Guarda los mensajes apartados, separados por motivo, hasta que decidas: recuperarlos o destruirlos.",
     lee: [], da: [], tiempo: "0,9 s", uso: "Conéctala a «basura» del Clasificador, a «excedido» del Límite o a «repetido» de un Filtro que esté primero. Selecciónala para revisar cada mensaje.",
     ojo: "Mientras un mensaje está aquí, nadie le responde. Guarda los últimos 50. El número naranja indica cuántos faltan revisar.",
     real: "La carpeta de correo no deseado.", codigo: 'add_edge("papelera", END)', con: ["clasificador", "limite", "filtro"] },
