@@ -6,7 +6,7 @@ from langchain_openai.chat_models.base import BaseChatOpenAI
 
 import claves
 import compresor
-from claves import Conexion, FaltaClave  # noqa: F401  (lo usan los demás archivos)
+from claves import Conexion
 from proveedores import PROVEEDORES
 
 # Lugar para que piense un modelo que no acepta responder sin razonar. Esos tokens también se cobran.

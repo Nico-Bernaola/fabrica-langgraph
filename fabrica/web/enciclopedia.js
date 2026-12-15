@@ -6,18 +6,18 @@ const $ = (id) => document.getElementById(id);
 // Traduce solo el textContent. Lo que va como hijo suelto se traduce antes de pasarlo.
 export const h = (tipo, props = {}, ...hijos) => { const e = Object.assign(document.createElement(tipo), props); if (typeof props.textContent === "string") e.textContent = tr(props.textContent); e.append(...hijos.filter(Boolean)); return e; };
 
-export const DATOS = { mensaje: "Mensaje", tipo: "Consulta o reclamo", pedido: "Pedido", stock: "Stock", envio: "Envío", historial: "Historial", repetido: "Nuevo o repetido", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
-export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["buscador", "filtro", "caja", "persona"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
+export const DATOS = { mensaje: "Mensaje", tipo: "Consulta, reclamo o basura", pedido: "Pedido", stock: "Stock", envio: "Envío", historial: "Historial", repetido: "Nuevo o repetido", revision: "Aprobado o no", plata: "Devolución", respuesta: "Respuesta" };
+export const GRUPOS = [["Usan IA", ["redactor", "clasificador"]], ["Sin IA", ["buscador", "filtro", "caja", "persona", "papelera"]], ["Transporte", ["entrada", "salida", "cinta", "mensaje"]]];
 export const COSAS = {
   redactor: { nombre: "Redactor", ia: true, que: "Una IA que escribe la respuesta para el cliente.",
     lee: ["mensaje", "pedido", "stock", "envio", "repetido", "plata", "revision"], da: ["respuesta"], tiempo: "1,4 s, o lo que tarde la IA", gasto: "Unos 200 tokens (fragmentos de palabra) por mensaje",
     ojo: "Solo sabe lo que recibe: los datos del mensaje y la información del negocio, que puedes editar al seleccionarlo. Para que confirme una devolución, colócalo después de la Caja.",
     real: "Un modelo de lenguaje, como los que usan ChatGPT, Claude o Gemini.", codigo: 'add_node("redactor", redactor)', con: ["clasificador", "caja", "salida"] },
-  clasificador: { nombre: "Clasificador", ia: true, que: "Una IA que lee el mensaje y elige por cuál de sus dos salidas enviarlo.",
+  clasificador: { nombre: "Clasificador", ia: true, que: "Una IA que lee el mensaje y elige por cuál salida enviarlo.",
     lee: ["mensaje"], da: ["tipo"], tiempo: "1,1 s, o lo que tarde la IA", gasto: "Unos 60 tokens (fragmentos de palabra) por mensaje",
-    salidas: [["consulta", "preguntas comunes"], ["reclamo", "el cliente pide una devolución"]],
-    ojo: "Reclamo es solo cuando piden dinero: preguntar por un pedido es una consulta. Conecta las dos salidas, o los mensajes se pierden.",
-    real: "La recepción que deriva cada caso al área correcta.", codigo: 'add_conditional_edges("clasificador", …)', con: ["redactor", "buscador"] },
+    salidas: [["consulta", "preguntas comunes"], ["reclamo", "el cliente pide una devolución"], ["basura", "publicidad, estafas o texto sin sentido"]],
+    ojo: "Reclamo es solo cuando piden dinero: preguntar por un pedido es una consulta. Conecta «consulta» y «reclamo», o los mensajes se pierden. «Basura» es opcional: sin cinta, esos mensajes siguen como consulta.",
+    real: "La recepción que deriva cada caso al área correcta.", codigo: 'add_conditional_edges("clasificador", …)', con: ["redactor", "buscador", "papelera"] },
   buscador: { nombre: "Buscador", que: "Consulta un sistema de la tienda y anota el resultado en el mensaje.",
     lee: ["mensaje"], da: ["pedido", "stock", "envio", "historial"], tiempo: "0,8 s",
     uso: "Selecciónalo para elegir qué busca: pedidos, stock, envíos o clientes.", ojo: "Cada Buscador busca una sola clase de dato. Para buscar dos, coloca dos Buscadores seguidos.",
@@ -27,8 +27,12 @@ export const COSAS = {
     real: "Un sistema de pagos, como Mercado Pago o Stripe.", codigo: 'add_node("caja", caja)', con: ["buscador", "persona", "redactor"] },
   filtro: { nombre: "Filtro", que: "Separa los reclamos nuevos de los que ya entraron antes.",
     lee: ["mensaje"], da: ["repetido"], tiempo: "0,5 s", salidas: [["nuevo", "es la primera vez que llega"], ["repetido", "ya hay un ticket por lo mismo"]],
-    ojo: "Es el mismo reclamo si tiene el mismo número de pedido. Sin número, solo lo detecta si el cliente repite el mismo texto.", uso: "Colócalo después de la salida «reclamo» del Clasificador. Envía los repetidos directo al Redactor.",
+    ojo: "Es el mismo reclamo si tiene el mismo número de pedido. Sin número, solo lo detecta si el cliente repite el mismo texto.", uso: "Colócalo después de la salida «reclamo» del Clasificador. Envía los repetidos directo al Redactor. Si va antes, confunde una consulta anterior con el mismo reclamo.",
     real: "El control que evita atender y pagar dos veces el mismo caso.", codigo: 'compile(store=memoria)', con: ["clasificador", "buscador", "redactor"] },
+  papelera: { nombre: "Papelera", que: "Guarda los mensajes basura hasta que decidas: recuperarlos o destruirlos.",
+    lee: [], da: [], tiempo: "0,9 s", uso: "Conéctala a la salida «basura» del Clasificador. Selecciónala para revisar cada mensaje.",
+    ojo: "Mientras un mensaje está aquí, nadie le responde. Guarda los últimos 50. El número naranja indica cuántos faltan revisar.",
+    real: "La carpeta de correo no deseado.", codigo: 'add_edge("papelera", END)', con: ["clasificador"] },
   persona: { nombre: "Persona", que: "Detiene el mensaje hasta que decidas si se aprueba.",
     lee: ["mensaje", "pedido", "historial"], da: ["revision"], tiempo: "Hasta que decidas", salidas: [["sí", "lo aprobaste"], ["no", "lo rechazaste"]],
     ojo: "Colócala después del Buscador para ver los datos del pedido antes de decidir. Los demás mensajes no se detienen.",

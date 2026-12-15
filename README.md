@@ -78,6 +78,17 @@ Abajo están pausa, play, ×2, ×3 y ×4. La barra espaciadora pausa y continúa
 
 El registro empieza de cero con cada tanda de mensajes, al detener la fábrica o al volver al menú. Los mensajes que escribes de a uno comparten el registro.
 
+## Mensajes basura
+
+El Clasificador puede separar la publicidad, las estafas y el texto sin sentido. Conecta su salida «basura» a una **Papelera**: los aparta sin contestar y sin gastar tokens en una respuesta. Sin esa cinta, siguen como consulta. Están en el modo libre y en el sandbox.
+
+La IA puede equivocarse, así que nada se destruye solo. El número naranja de la Papelera dice cuántos mensajes faltan revisar. Al seleccionarla, decides qué hacer con cada uno:
+
+- **Recuperar:** vuelve a la Entrada con el mismo ticket. El Clasificador ya no puede tomarlo como basura.
+- **Destruir:** se borra para siempre.
+
+Guarda los últimos 50 en tu navegador, aunque cierres el juego.
+
 ## Lo que la IA sabe del negocio
 
 Al seleccionar un Redactor se ve un texto con el horario, los envíos y los pagos. Puedes cambiarlo por el de tu negocio, o apagar el interruptor para que ese Redactor no lo reciba. En cada mensaje figura si la IA lo recibió.

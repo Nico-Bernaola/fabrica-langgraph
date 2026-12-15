@@ -74,14 +74,15 @@ const DIBUJOS = {
     caja(g, 64, 20, 32, 56, "#c9572e", 7); caja(g, 76, 26, 12, 44, "#233238", 3);
     g.fillStyle = "#c9572e"; g.fillRect(12, 44, 40, 8);
   },
-  clasificador(g, t, on) {
+  clasificador(g, t, on, flechas = [[26, "#77b7e8"], [70, "#ef8a5a"]]) {
     base(g, "#b98a2c"); tanque(g, 12, 12, t, on);
     caja(g, 42, 14, 42, 68, "#37332f", 4);
-    for (const [y, c] of [[26, "#77b7e8"], [70, "#ef8a5a"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(68, y - 7); g.lineTo(80, y); g.lineTo(68, y + 7); g.fill(); }
+    for (const [y, c] of flechas) { g.fillStyle = c; g.beginPath(); g.moveTo(68, y - 7); g.lineTo(80, y); g.lineTo(68, y + 7); g.fill(); }
     const a = on ? Math.sin(t * 5) * .8 : -.35;
     g.save(); g.translate(50, 48); g.rotate(a); caja(g, 0, -4, 27, 8, "#e9dcc0", 3); g.restore(); disco(g, 50, 48, 7, "#8b857b");
     engranaje(g, 24, 68, 14, on ? t * 3 : 0, "#6d5218");
   },
+  clasificador3(g, t, on) { DIBUJOS.clasificador(g, t, on, [[24, "#77b7e8"], [48, "#ef8a5a"], [72, "#a9a392"]]); },
   buscador(g, t, on) {
     base(g, "#5f7a4b");
     for (let i = 0; i < 3; i++) {
@@ -98,6 +99,17 @@ const DIBUJOS = {
     g.fillStyle = "#c9c4e6"; g.beginPath(); g.moveTo(22, 32); g.lineTo(74, 32); g.lineTo(54, 54); g.lineTo(54, 74); g.lineTo(42, 68); g.lineTo(42, 54); g.fill();
     g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.moveTo(62, 32); g.lineTo(74, 32); g.lineTo(54, 54); g.lineTo(54, 74); g.lineTo(50, 72); g.lineTo(50, 50); g.fill();
     for (const [y, c] of [[24, "#8fd08a"], [72, "#ef8a5a"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(74, y - 6); g.lineTo(84, y); g.lineTo(74, y + 6); g.fill(); }
+  },
+  // Recibe con `on`; destruye con `on` igual a "rompe".
+  papelera(g, t, on) {
+    base(g, "#59635f"); const rompe = on === "rompe";
+    const p = on === true ? (t * 1.1) % 1 : 1;
+    sobre(g, 38, 27, .85); sobre(g, 59, 25, .85); if (p < 1) sobre(g, 48, 8 + p * 22, .9); else sobre(g, 48, 30, .9);
+    const lata = (c, a, b) => { g.fillStyle = c; g.beginPath(); g.moveTo(a, 32); g.lineTo(b, 32); g.lineTo(48 + (b - 48) * .82, 66); g.lineTo(48 + (a - 48) * .82, 66); g.fill(); };
+    lata("#aab4b0", 22, 74); lata("rgba(0,0,0,.22)", 60, 74); for (const x of [32, 44, 56]) lata("rgba(40,50,48,.4)", x, x + 4);
+    caja(g, 19, 29, 58, 6, "#c9d1cd", 3); caja(g, 16, 66, 64, 20, "#2a2421", 3);
+    for (const [x, s] of [[38, 1], [58, -1]]) engranaje(g, x, 76, 11, rompe ? t * 9 * s : s * .2, rompe ? "#e0654a" : "#8b857b");
+    if (rompe) { g.fillStyle = "#f5efe0"; for (let i = 0; i < 8; i++) { const c = (t * 2 + i * .37) % 1; g.fillRect(24 + i * 6.5, 78 + c * 14, 2.5, 6); } }
   },
   persona(g, t, on) {
     base(g, "#83604a"); caja(g, 14, 54, 68, 28, "#b58a58", 4);
@@ -137,7 +149,7 @@ function sobre(g, x, y, k = 1, color = "#f7f0df") {
 const COLOR = { pedido: "#7fa35f", stock: "#3f7fb5", envio: "#8560b8", historial: "#2f8f86", repetido: "#b5552f", revision: "#4f9c38", plata: "#e0a21b", respuesta: "#a2566a" };
 // Cada máquina le pega un sello al sobre: eso es "el estado" que viaja.
 export function mensaje(g, x, y, f) {
-  sobre(g, x, y, 1, f.tipo === "reclamo" ? "#ffc2a3" : f.tipo === "consulta" ? "#c3e2f8" : "#f7f0df");
+  sobre(g, x, y, 1, f.tipo === "reclamo" ? "#ffc2a3" : f.tipo === "consulta" ? "#c3e2f8" : f.tipo === "basura" ? "#a9a392" : "#f7f0df");
   const sellos = [];
   if (f.pedido) sellos.push([COLOR.pedido, (a, b) => { g.strokeRect(a - 3, b - 3, 6, 6); }]);
   if (f.stock) sellos.push([COLOR.stock, (a, b) => { g.beginPath(); for (const i of [-3, 0, 3]) { g.moveTo(a + i, b + 3.5); g.lineTo(a + i, b - i); } g.stroke(); }]);

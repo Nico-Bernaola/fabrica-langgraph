@@ -19,7 +19,6 @@ Decisiones ya tomadas:
 
 ```bash
 uv run python -m fabrica        # el juego, en http://localhost:8123
-uv run probar_conexion.py       # una llamada real y corta a tu proveedor (gasta tokens)
 node --check fabrica/web/juego.js
 ```
 
@@ -41,7 +40,6 @@ No hay paso de compilación para el frontend. Los cambios en `fabrica/web/` se v
 | `fabrica/web/idioma.js` | Las traducciones al inglés y `tr()` |
 | `fabrica/web/arte.js` | Todo el dibujo en canvas. No hay imágenes |
 | `fabrica/web/sonido.js` | Efectos sintetizados. No hay archivos de audio |
-| `leccion_01_fundamentos.py`, `leccion_02_chatbot.py` | Restos del curso descartado. El juego no los usa |
 
 ## Cómo funciona
 
@@ -113,12 +111,23 @@ Al cliente nunca se le dice «no tengo ese dato»: fue un pedido de quien lo enc
 
 La IA simulada contesta con el renglón que habla del mismo tema (`TEMAS`). No agregarle un buscador de verdad.
 
+### Mensajes basura
+
+Los separa el Clasificador, porque ya lee cada mensaje: otra máquina con IA sería una llamada más por cliente. La salida `basura` es opcional. Si no tiene cinta, `construir()` ni la menciona en las instrucciones y todo funciona como antes (`_con_basura()`). En los niveles con objetivo no aparece: la muestra el `get puertos()` de `juego.js` cuando la Papelera está disponible.
+
+`papelera()` no tiene salidas ni usa IA: el caso termina ahí. La lista vive en el navegador (`papelera` en `juego.js`, se guarda con la partida, máximo `EN_PAPELERA`) y es una sola para todas las Papeleras. Nada se destruye solo: fue un pedido de quien lo encargó.
+
+Recuperar manda el mensaje otra vez desde la Entrada, con el mismo ticket y `rescatado`. Con esa marca el Clasificador no puede elegir `basura`: si no, la IA contradiría a la persona y el mensaje daría vueltas. No se usó `interrupt()` porque el caso tendría que seguir desde el principio, no desde la Papelera, y se perdería al reiniciar el servidor.
+
+La máquina se llamó `trituradora` un rato. `cargar()` traduce ese nombre en las partidas guardadas.
+
 ### Reclamos repetidos
 
 `Ficha` es de un solo caso. Lo que comparten los casos va en el `Store` de LangGraph (`InMemoryStore`), uno por `dia`. El `dia` es un identificador que inventa el navegador en `empezarDia()`: se renueva con cada tanda, al detener y al volver al menú.
 
 - `caja()` anota el pedido antes de pagar. Es la protección verdadera: funciona aunque no haya Filtro.
 - `filtro()` ahorra trabajo, no protege. Reconoce por número de pedido o, sin número, por cliente y texto.
+- El Filtro va después de la salida «reclamo». Si va antes del Clasificador, una consulta sobre un pedido hace que su primer reclamo parezca repetido y no se pague, y la publicidad repetida recibe respuesta.
 - Mirar y anotar van juntos bajo `_candado`. Si se separan, dos reclamos a la vez cobran los dos. En un servicio real ese lugar lo ocupa una clave única en la base de datos.
 
 ## Agregar una clase de Buscador
@@ -137,7 +146,7 @@ El historial del cliente lo lee solo la Persona. No se le pasa al Redactor a pro
 
 1. `maquinas.py`: la función, su entrada en `TIPOS` y, si anota algo nuevo, el campo en `Ficha`. Si usa IA, también una versión en `SIMULADAS`.
 2. `servidor.py`: sumarla al `Literal` de `Maquina.tipo`.
-3. `juego.js`: `TIPOS`, `TODAS` (cambia cortes como `TODAS.slice(0, 4)` de los niveles), los valores iniciales de `opciones.barra` (siempre 9 casillas), el texto flotante en `avanzar()` y, si hay un dato nuevo, `ficha()`.
+3. `juego.js`: `TIPOS`, `TODAS` (cambia cortes como `TODAS.slice(0, 4)` de los niveles; las nuevas van al final), los valores iniciales de `opciones.barra` (siempre 9 casillas), el texto flotante en `avanzar()` y, si hay un dato nuevo, `ficha()`.
 4. `arte.js`: su dibujo en `DIBUJOS` y, si hay un dato nuevo, su sello en `mensaje()` y su ícono en `dato()`.
 5. `enciclopedia.js`: su ficha en `COSAS`, su lugar en `GRUPOS` y el dato en `DATOS`.
 6. `idioma.js`: todos sus textos en `EN` y su nombre en `CODIGO`.
@@ -199,4 +208,5 @@ Nada de esto está empezado:
 - Jugar con claves verdaderas de OpenAI, Anthropic y Google. Se probó la conexión con claves inventadas y el resto con un proveedor simulado.
 - Pruebas automáticas de `construir()`, de las protecciones del servidor y de los niveles.
 - Más niveles: ciclos, varios agentes, memoria entre conversaciones y reintentos.
+- Comprobar de quién es el pedido. Hoy alcanza con un número válido para ver sus datos y cobrar la devolución. Se dejó así a propósito, porque todo es inventado y local. Es obligatorio antes de usar pedidos, dinero o clientes reales: se comprueba con código, no en el prompt, y la identidad viene del canal (sesión, número de WhatsApp), nunca de lo que dice el mensaje.
 - Para ofrecerlo como servicio haría falta otro diseño: usuarios, claves por cliente, límites de gasto, una base de datos para los casos en espera y monitoreo. El servidor actual no es el punto de partida para publicar.

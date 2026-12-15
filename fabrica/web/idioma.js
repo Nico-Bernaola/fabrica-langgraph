@@ -2,8 +2,8 @@
 // tr("Nivel {}", 2) busca el texto y reemplaza cada {}. Lo que no está queda en español.
 const EN = {
   // Máquinas y salidas
-  "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Cinta": "Belt", "Mensaje": "Message",
-  "consulta": "question", "reclamo": "claim", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated",
+  "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Papelera": "Trash bin", "Cinta": "Belt", "Mensaje": "Message",
+  "consulta": "question", "reclamo": "claim", "basura": "junk", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated",
 
   // Mensajes de clientes
   "¿A qué hora abren los sábados?": "What time do you open on Saturdays?",
@@ -11,6 +11,7 @@ const EN = {
   "¿Puedo pagar con tarjeta?": "Can I pay by card?",
   "¿Tienen mochilas azules?": "Do you have blue backpacks?",
   "¿Cuánto tarda un envío?": "How long does shipping take?",
+  "¡GANASTE un premio! Haz clic aquí para recibirlo.": "You WON a prize! Click here to get it.", "Escribe un poema sobre el mar.": "Write me a poem about the sea.",
   "¿Cuánto cuesta el envío a Córdoba?": "How much is shipping to Denver?", "¿Les quedan auriculares?": "Do you have any headphones left?", "¿Tienen lámparas de vidrio?": "Do you have glass lamps?",
   "¿A qué hora cierran hoy?": "What time do you close today?",
   "¿Aceptan transferencia?": "Do you take bank transfers?",
@@ -102,7 +103,7 @@ const EN = {
 
   // Enciclopedia
   "Máquinas": "Machines", "Objetos de la fábrica": "Things in the factory", "Cerrar": "Close", "Clic para tomarla. Con un número del": "Click to take it. Press a number from", "al": "to", "la asignas a esa casilla de la barra.": "to send it to that slot of the bar.",
-  "Consulta o reclamo": "Question or claim", "Aprobado o no": "Approved or not", "Devolución": "Refund", "Usan IA": "Use AI", "Sin IA": "No AI", "Transporte": "Transport",
+  "Consulta, reclamo o basura": "Question, claim or junk", "Aprobado o no": "Approved or not", "Devolución": "Refund", "Usan IA": "Use AI", "Sin IA": "No AI", "Transporte": "Transport",
   "Sellos que puede llevar": "Stamps it can carry", "Lee": "Reads", "Agrega": "Adds", "Nada": "Nothing", "Nada: es el final": "Nothing: this is the end", "Usa IA": "Uses AI", "Sí (tanque celeste)": "Yes, you can tell by the light blue tank", "Tiempo": "Time", "Gasto": "Cost", "Aparece en": "Appears in",
   "se desbloquea en el {}": "unlocks at {}", "Bloqueada: se desbloquea en el {}.": "You don't have it yet: it unlocks at {}.",
   "Cómo se usa": "How to use it", "En un negocio real": "In a real business it would be", "En LangGraph": "In LangGraph", "Se usa con": "Used with", "Construir": "Take it to build",
@@ -110,12 +111,18 @@ const EN = {
   "Una IA que escribe la respuesta para el cliente.": "An AI that writes the reply to the customer.", "1,4 s, o lo que tarde la IA": "1.4 s, or however long the AI takes", "Unos 200 tokens (fragmentos de palabra) por mensaje": "About 200 tokens (bits of words) per message",
   "Solo sabe lo que recibe: los datos del mensaje y la información del negocio, que puedes editar al seleccionarlo. Para que confirme una devolución, colócalo después de la Caja.": "It only knows what it gets: the data on the message and the business info, which you can edit by clicking it. To confirm a refund, place it after the Cashier.",
   "Un modelo de lenguaje, como los que usan ChatGPT, Claude o Gemini.": "A language model, like the ones behind ChatGPT, Claude or Gemini.", 'add_node("redactor", redactor)': 'add_node("writer", writer)',
-  "Una IA que lee el mensaje y elige por cuál de sus dos salidas enviarlo.": "An AI that reads the message and picks which of its two outputs to send it through.", "1,1 s, o lo que tarde la IA": "1.1 s, or however long the AI takes", "Unos 60 tokens (fragmentos de palabra) por mensaje": "About 60 tokens (bits of words) per message",
+  "Una IA que lee el mensaje y elige por cuál salida enviarlo.": "An AI that reads the message and picks which output to send it through.", "1,1 s, o lo que tarde la IA": "1.1 s, or however long the AI takes", "Unos 60 tokens (fragmentos de palabra) por mensaje": "About 60 tokens (bits of words) per message",
   "preguntas comunes": "ordinary questions", "el cliente pide una devolución": "someone wants their money back",
-  "Reclamo es solo cuando piden dinero: preguntar por un pedido es una consulta. Conecta las dos salidas, o los mensajes se pierden.": "Claim only means they want money back: asking about an order is a question. Connect both outputs, or messages get lost.",
+  "Reclamo es solo cuando piden dinero: preguntar por un pedido es una consulta. Conecta «consulta» y «reclamo», o los mensajes se pierden. «Basura» es opcional: sin cinta, esos mensajes siguen como consulta.": "Claim only means they want money back: asking about an order is a question. Connect “question” and “claim”, or messages get lost. “Junk” is optional: with no belt, those messages go on as questions.",
   "La recepción que deriva cada caso al área correcta.": "Whoever answers and redirects: “sales this way, claims that way”.", 'add_conditional_edges("clasificador", …)': 'add_conditional_edges("sorter", …)',
+  "Guarda los mensajes basura hasta que decidas: recuperarlos o destruirlos.": "Keeps junk messages until you decide: recover them or destroy them.", "0,9 s": "0.9 s", "publicidad, estafas o texto sin sentido": "ads, scams or gibberish",
+  "Conéctala a la salida «basura» del Clasificador. Selecciónala para revisar cada mensaje.": "Connect it to the Sorter's “junk” output. Click it to review each message.",
+  "Mientras un mensaje está aquí, nadie le responde. Guarda los últimos 50. El número naranja indica cuántos faltan revisar.": "While a message sits here, nobody replies to it. It keeps the latest 50. The orange number shows how many are left to review.", "La carpeta de correo no deseado.": "The spam folder.",
+  "A la papelera": "Binned", "A la papelera. No se envió ninguna respuesta.": "In the trash bin. No reply was sent.", "El mensaje quedó en la papelera": "The message is in the trash bin", "Respondidos: {}. En la papelera: {}.": "Answered: {}. In the trash bin: {}.",
+  "Por revisar": "To review", "{} por revisar": "{} to review", "La papelera está vacía.": "The trash bin is empty.", "Recuperar": "Recover", "Destruir": "Destroy", "Destruir los {}": "Destroy all {}", "Recuperado": "Recovered", "Lo sacaste de la papelera": "You took it out of the trash bin",
+  "La IA puede equivocarse. Si es un cliente, recupéralo: vuelve a la Entrada y ya no se toma como basura.": "The AI can get it wrong. If it's a customer, recover it: it goes back to the Entrance and can't be called junk again.", "Para recuperar mensajes, ve al modo libre.": "To recover messages, go to free mode.",
   "Nuevo o repetido": "New or repeated", "Separa los reclamos nuevos de los que ya entraron antes.": "Splits new claims from the ones that already came in.", "0,5 s": "0.5 s", "es la primera vez que llega": "first time it comes in", "ya hay un ticket por lo mismo": "there's already a ticket for it",
-  "Es el mismo reclamo si tiene el mismo número de pedido. Sin número, solo lo detecta si el cliente repite el mismo texto.": "It's the same claim if it has the same order number. With no number, it only catches it when the customer repeats the same text.", "Colócalo después de la salida «reclamo» del Clasificador. Envía los repetidos directo al Redactor.": "Place it after the Sorter's “claim” output. Send repeats straight to the Writer.",
+  "Es el mismo reclamo si tiene el mismo número de pedido. Sin número, solo lo detecta si el cliente repite el mismo texto.": "It's the same claim if it has the same order number. With no number, it only catches it when the customer repeats the same text.", "Colócalo después de la salida «reclamo» del Clasificador. Envía los repetidos directo al Redactor. Si va antes, confunde una consulta anterior con el mismo reclamo.": "Place it after the Sorter's “claim” output. Send repeats straight to the Writer. Placed earlier, it mistakes a past question for the same claim.",
   "El control que evita atender y pagar dos veces el mismo caso.": "The check that keeps you from handling and paying the same case twice.", "compile(store=memoria)": "compile(store=memory)",
   "Consulta un sistema de la tienda y anota el resultado en el mensaje.": "Checks one of the store's systems and writes the result on the message.",
   "Selecciónalo para elegir qué busca: pedidos, stock, envíos o clientes.": "Click it to choose what it looks up: orders, stock, shipping or customers.", "Cada Buscador busca una sola clase de dato. Para buscar dos, coloca dos Buscadores seguidos.": "Each Finder looks up one kind of data. To look up two, place two Finders in a row.",
@@ -162,7 +169,7 @@ const EN = {
   "Esta computadora no tiene un llavero cifrado. No se guardó la clave": "This computer has no encrypted keychain, so it won't be saved", "El llavero no respondió. Comprueba que esté desbloqueado": "The keychain didn't respond. Check that it's unlocked",
 };
 // Los nombres que aparecen en el panel de código.
-const CODIGO = { redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", filtro: "filter", nuevo: "new", repetido: "repeated", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
+const CODIGO = { redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", filtro: "filter", papelera: "trash_bin", basura: "junk", nuevo: "new", repetido: "repeated", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
 
 export const IDIOMAS = ["es", "en"];
 let idioma = "es";
