@@ -107,7 +107,8 @@ GitHub Pages only serves files, so the demo has no Python: `engine.js` repeats t
 
 - `demo/build.py` copies `factory/web/` and adds the class `demo` to `<body>`. `data-only="local"` and `data-only="demo"` in `index.html` say what shows in each one. Paths inside `factory/web/` are relative because the demo lives in a subfolder.
 - **A machine changed in `machines.py` has to be changed in `engine.js` too.** `demo/check.py` runs random factories through both and shows any difference.
-- To publish: build into an empty folder and push that folder's content to the branch that Pages serves. Nothing else from the repository goes there.
+- To publish: build into an empty folder and push that folder's content to the `gh-pages` branch, which is what https://nico-bernaola.github.io/fabrica-langgraph/ shows. It doesn't update by itself.
+- The repository is public: whatever is pushed, anyone can read.
 
 ### Languages
 

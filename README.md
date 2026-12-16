@@ -24,6 +24,8 @@ uv run python -m factory
 
 Then open http://localhost:8123
 
+**Try it in your browser, with nothing to install:** https://nico-bernaola.github.io/fabrica-langgraph/ (simulated AI only).
+
 **You don't need an API key to try it:** start with “Tutorial”, or choose “Play without AI” or “Sandbox”.
 
 The game is in Spanish and English. Switch languages in the menu or in Settings.
