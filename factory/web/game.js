@@ -3,6 +3,7 @@ import { openEncyclopedia, tooltip as showTooltip, KINDS, thing, h, icon, fieldI
 import { LANGUAGES, numberLocale, setLanguage, tr } from "/web/language.js";
 import { eraseSaved, readSaved, writeSaved } from "/web/old-saves.js";
 import { setVolume, playSound } from "/web/sound.js";
+import { createTutorial } from "/web/tutorial.js";
 import { makeDraggable } from "/web/windows.js";
 
 const $ = (id) => document.getElementById(id);
@@ -53,6 +54,7 @@ const LEVELS = [
   { machines: ALL, free: true, goal: "Modo libre: elige quién escribe, envía un mensaje y observa qué hace tu fábrica. Cada cliente solo alcanza sus propios pedidos." },
 ];
 const SANDBOX = { machines: ALL, free: true, random: true, get goal() { return sandboxAI ? "Sandbox con IA real: cada mensaje gasta tokens de tu cuenta. Selecciona la Entrada o el Camión para leer los mensajes." : "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes."; } };
+const TUTORIAL = { get machines() { return tutorial.machines; }, get messages() { return tutorial.messages; } };
 // Who can write in the free modes: it is the signed-in session, not taken from the message. The order is only a hint for the player.
 const ACCOUNTS = [["Ana Torres", "1042"], ["Bruno Díaz", "1055"], ["Carla Ruiz", "1077"], ["Diego Paz"], [""]];
 const RANDOM = [...LEVELS[0].messages, ...LEVELS[1].messages, LEVELS[2].messages[2], C("Félix Soto", "¿Cuánto cuesta el envío a Córdoba?"), C("Bruno Díaz", "¿Les quedan auriculares?"), C("Ana Torres", "¿Tienen lámparas de vidrio?"), R("Gina Luna", "Devuélvanme el dinero, pero no recuerdo el número de pedido."), R("Iván Sosa", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), // order 1042 belongs to someone else
@@ -62,6 +64,7 @@ function problem(m, level) {
   const f = m.state;
   if (m.error) return m.error;
   if (level.free) return null;
+  if (level === TUTORIAL) return f.reply ? null : "El cliente no recibió respuesta";
   if (m.expected === "question") {
     if (f.refunded) return "Devolviste dinero a alguien que solo preguntaba";
     if (f.approved != null) return "Una persona revisó una simple consulta";
@@ -83,12 +86,12 @@ function problem(m, level) {
 
 /* ---------- Game state ---------- */
 let machines = [], belts = [], number = 1, level = 0, passed = 0;
-let mode = "menu"; // menu, campaign or sandbox
+let mode = "menu"; // menu, tutorial, campaign or sandbox
 let withAI = true; // the levels can be played with real or simulated AI; progress is the same
 let sandboxAI = false; // the sandbox always starts with simulated AI: spending is decided each time
-const isSimulated = () => !(mode === "sandbox" ? sandboxAI : withAI);
-const current = () => (mode === "sandbox" ? SANDBOX : LEVELS[level]);
-const SAVE_SLOT = { campaign: "factory", sandbox: "factory-sandbox" };
+const isSimulated = () => mode === "tutorial" || !(mode === "sandbox" ? sandboxAI : withAI);
+const current = () => (mode === "sandbox" ? SANDBOX : mode === "tutorial" ? TUTORIAL : LEVELS[level]);
+const SAVE_SLOT = { campaign: "factory", sandbox: "factory-sandbox" }; // the tutorial isn't saved: it always starts from the beginning
 let tool = null, connecting = null, drag = null, selected = null, mouse = { x: -99999, y: -99999 };
 let run = null, speed = 1, paused = false, time = 0, floats = [];
 let bubbles = {}; // the last thing a customer said (entrance) and the last thing they received (truck)
@@ -105,11 +108,11 @@ const isConnected = (id, output) => !!beltOf(id, output)?.to;
 const plain = ({ from, output, to, cells }) => ({ from, output, to, cells });
 
 function saveGame() {
-  if (mode !== "menu") writeSaved(SAVE_SLOT[mode], { machines: machines.map(({ id, type, x, y, kind, quota }) => ({ id, type, x, y, kind, quota })), belts: belts.map(plain), number, level, passed, trash, hasInfoBoard });
+  if (SAVE_SLOT[mode]) writeSaved(SAVE_SLOT[mode], { machines: machines.map(({ id, type, x, y, kind, quota }) => ({ id, type, x, y, kind, quota })), belts: belts.map(plain), number, level, passed, trash, hasInfoBoard });
 }
 function loadGame() {
   try {
-    const g = readSaved(SAVE_SLOT[mode]);
+    const g = SAVE_SLOT[mode] && readSaved(SAVE_SLOT[mode]);
     if (!g?.machines.every((m) => TYPES[m.type])) throw 0;
     ({ machines, belts, number, level = 0, passed = 0, trash = [], hasInfoBoard = false } = g); ticket = Math.max(ticket, ...trash.map((x) => Number(x.ticket.slice(2)) || 0)); // a repeated number would confuse the Filter and the Cashier
     for (const m of machines) if (m.type === "finder") m.kind = validKind(m.kind);
@@ -315,6 +318,7 @@ const buildCase = (m) => ({ ...m, state: { ticket: m.ticket ?? `T-${++ticket}`, 
 let day = crypto.randomUUID(), refunds = [];
 function startDay() { day = crypto.randomUUID(); refunds = []; }
 function startRun(rescue) {
+  if (mode === "tutorial" && !tutorial.ready) return;
   const n = current(); let messages = n.messages?.map((m) => ({ ...m, text: tr(m.text) }));
   if (rescue) messages = [rescue];
   else if (n.free) {
@@ -341,7 +345,7 @@ function recover(x) {
   trash = trash.filter((p) => p !== x); playSound("join"); saveGame(); refresh();
 }
 function destroy(xs) { trash = trash.filter((p) => !xs.includes(p)); for (const x of trash) if (xs.some((o) => o.ticket === x.repeated?.ticket)) x.original = "destroyed"; shreddingUntil = performance.now() + 900; playSound("remove"); saveGame(); }
-function stopRun() { if (run) lastCases = run.all; run?.control.abort(); run = null; paused = false; startDay(); bubbles = {}; for (const m of machines) m.inside = null; for (const c of belts) c.carrying = []; floats = []; $("decision").hidden = true; select(null); refresh(); }
+function stopRun() { if (run) lastCases = run.all; run?.control.abort(); run = null; paused = false; startDay(); bubbles = {}; for (const m of machines) m.inside = null; for (const c of belts) c.carrying = []; floats = []; $("decision").hidden = true; select(null); if (mode === "tutorial") tutorial.stopped(); refresh(); }
 
 function floatText(f) {
   for (const o of floats) if (Math.abs(o.x - f.x) < 150 && Math.abs(o.y - f.y) < 90) o.y -= 26;
@@ -397,6 +401,9 @@ function advance(dt) {
 function closeRun() {
   const all = run.all, bad = all.filter((m) => m.problem), n = current(); run = null;
   const panel = $("result");
+  if (mode === "tutorial") {
+    lastCases = all; const complete = tutorial.ran(all); playSound(bad.length ? "bad" : complete ? "win" : "good"); if (complete) showGraduation(); return refresh();
+  }
   if (n.free) {
     const m = all[0], copies = all.filter((x) => copy(x.state)).length, stopped = all.filter((x) => x.state.over_limit).length, unsure = all.filter((x) => x.state.pending).length, discardedCount = all.filter((x) => x.state.discarded).length, unanswered = all.filter((x) => x.problem || !(x.state.reply || x.state.discarded));
     if (all.length > 1) panel.replaceChildren(h("h2", { textContent: unanswered.length ? tr("{} de {} quedaron sin respuesta", unanswered.length, all.length) : discardedCount ? tr("Respondidos: {}. En la papelera: {}.", all.length - discardedCount, discardedCount) : tr("Los {} recibieron respuesta", all.length) }),
@@ -412,6 +419,31 @@ function closeRun() {
   playSound(bad.length ? "bad" : "win"); lastCases = all; panel.hidden = false; panel.querySelector("button").focus(); refresh();
 }
 let lastCases = [];
+
+/* ---------- Tutorial ---------- */
+// What the tutorial sees and does in the game. Its steps are in tutorial.js.
+const tutorial = createTutorial({
+  get machines() { return machines; }, get belts() { return belts; }, get run() { return run; }, get tool() { return tool; }, get selected() { return selected; }, get connecting() { return connecting; },
+  get calm() { return settings.calm; }, get notice() { return performance.now() < noticeUntil ? tr(notice) : ""; },
+  beltOf: (id, output) => beltOf(id, output), fits: (x, y) => fits(x, y), outputPos: (m, p) => outputPos(m, p), pointAt, slotOf: (type) => settings.bar.indexOf(type),
+  pause() { setSpeed(0); }, resume() { select(null); setSpeed(speed); }, dismiss() { noticeUntil = 0; }, clear() { lastCases = []; bubbles = {}; select(null); refresh(); },
+  nextLabel: () => (isFirstGame() ? "Ir al nivel 2" : "Ir a los niveles"), leave: leaveTutorial,
+});
+// Nobody has built anything in the levels yet. A damaged save doesn't count: it isn't ours to overwrite.
+function isFirstGame() { try { const g = readSaved("factory"); return !g || (!g.passed && g.machines.length <= 2); } catch { return false; } }
+// What was built is what level 1 asks for, so whoever is starting continues from there, with their factory.
+function leaveTutorial() {
+  if (isFirstGame()) writeSaved("factory", { machines: machines.map(({ id, type, x, y }) => ({ id, type, x, y })), belts: belts.map(plain), number, level: 1, passed: 1, trash: [], hasInfoBoard: false });
+  withAI = false; enter("campaign");
+}
+function showGraduation() {
+  settings.tutorial = true; saveSettings(); const panel = $("result"), row = (a, b) => h("div", {}, h("dt", { textContent: a }), h("dd", { textContent: b }));
+  panel.replaceChildren(h("h2", { textContent: "¡Tutorial completado!" }), h("p", { textContent: "Ana ya tiene respuesta, pero todavía no su dinero. De eso se trata el nivel 2." }),
+    h("h4", { textContent: "Lo que usaste, en LangGraph" }), h("dl", { className: "table" }, row("Una máquina", "Un nodo"), row("Una cinta", "Una arista"), row("Lo que lleva el mensaje", "El estado"), row("Las salidas del Clasificador", "Una arista condicional")),
+    h("p", { className: "soft", textContent: "Presiona Código para ver tu fábrica en Python, o E para conocer las demás máquinas." }),
+    button(isFirstGame() ? "Ir al nivel 2" : "Ir a los niveles", leaveTutorial, "yes"));
+  panel.hidden = false; $("guide").hidden = true; panel.querySelector("button").focus();
+}
 // Who a case belongs to. In the levels its type is known; for the player's own message, only once it goes through a Sorter.
 const sender = (m) => m.customer || tr("Sin cuenta"), typeOf = (m) => (current().random ? m.state?.type ?? m.expected : m.expected ?? m.state?.type); // the sandbox shows what the Sorter decided, right or wrong
 const caption = (m) => [m.state.ticket, sender(m), typeOf(m) && tr(OUTPUT[typeOf(m)])].filter(Boolean).join(", ");
@@ -433,6 +465,7 @@ const button = (text, action, className = "") => h("div", { className: "row" }, 
 let noticeUntil = 0, notice = "";
 function notify(t) { notice = t; noticeUntil = performance.now() + 5000; refresh(); setTimeout(refresh, 5050); }
 function hint() {
+  if (mode === "tutorial") return "Tutorial"; // its texts and notices go in its own panel
   if (performance.now() < noticeUntil) return notice;
   const n = current(); if (n.goal) return n.goal;
   if (run) return "Selecciona un mensaje en movimiento para ver su contenido.";
@@ -596,10 +629,11 @@ function refresh() {
   $("levels").replaceChildren(...LEVELS.map((x, i) => { const b = h("button", { type: "button", textContent: x.free ? "∞" : i + 1, disabled: i > passed, onclick: () => goTo(i) }); b.setAttribute("aria-label", x.free ? tr("Modo libre") : tr("Nivel {}", i + 1)); if (i === level) b.setAttribute("aria-current", "step"); return b; }));
   $("goal").textContent = tr(hint());
   const all = run?.all ?? lastCases, finishedCases = all.filter((m) => m.finished);
-  $("levels").hidden = !!n.random; $("ai-mode").hidden = $("how-many").hidden = !n.random; $("cost").parentElement.hidden = !!n.random && isSimulated();
+  const learning = mode === "tutorial"; if (learning) tutorial.paint();
+  $("levels").hidden = !!n.random || learning; $("ai-mode").hidden = $("how-many").hidden = !n.random; $("cost").parentElement.hidden = (!!n.random && isSimulated()) || learning;
   for (const b of $("ai-mode").children) { b.setAttribute("aria-pressed", !!b.dataset.real === sandboxAI); b.disabled = !!run; }
   $("message").placeholder = tr(n.random ? "Escribe un mensaje o déjalo vacío para mensajes al azar" : "Escribe un mensaje de cliente");
-  $("delivered").parentElement.hidden = !!n.free;
+  $("delivered").parentElement.hidden = !!n.free || learning;
   $("delivered").textContent = `${finishedCases.filter((m) => !m.problem).length}/${n.messages?.length ?? 1}`;
   const tokens = all.length ? Math.round(all.reduce((s, m) => s + m.tokens, 0) / all.length) : 0;
   $("cost").textContent = isSimulated() ? tr("Simulada") : tokens.toLocaleString(numberLocale());
@@ -607,7 +641,7 @@ function refresh() {
   $("in-hand").hidden = !tool; $("in-hand").firstChild.textContent = tool ? tr("{} en la mano", name(tool)) : "";
   for (const b of $("bar").children) { const available = n.machines.includes(b.dataset.type); b.classList.toggle("empty", !available); b.disabled = !!run || !available; b.setAttribute("aria-pressed", available && tool === b.dataset.type); }
   $("own").hidden = !n.free; paintAccounts();
-  $("start").textContent = tr(run ? "Detener" : n.free ? "Enviar" : "Iniciar"); $("start").classList.toggle("stop", !!run);
+  $("start").textContent = tr(run ? "Detener" : n.free ? "Enviar" : "Iniciar"); $("start").classList.toggle("stop", !!run); $("start").disabled = learning && !run && !tutorial.ready;
   $("code").querySelector("pre").textContent = code();
   paintCard();
 }
@@ -723,6 +757,7 @@ function draw() {
   for (const f of floats) { g.globalAlpha = Math.min(1, (2.4 - f.t) * 2); label(g, f.text, isVisible(f.x) ? clamp(f.x, left + 130, right - 130) : f.x, f.y - f.t * 13, { color: f.color, px: 16 }); g.globalAlpha = 1; }
   const e = Math.min(2, Math.max(1, .8 / k));
   for (const [id, o] of Object.entries(bubbles)) { const m = machineById(id); if (!isVisible((m.x + 1.5) * T)) continue; g.globalAlpha = Math.min(1, (5 - o.t) * 2); bubble(g, o.text, (m.x + 1.5) * T, m.y * T + 126, { color: id === "entrance" ? "#f0d9ab" : "#c9ecb4", left, right, title: o.title, e }); g.globalAlpha = 1; }
+  if (mode === "tutorial") tutorial.draw(g, view);
 }
 function knob(x, y, d, live, e) {
   g.save(); g.translate(x, y); g.rotate(d * Math.PI / 2); g.scale(e, e); g.fillStyle = "#241a0c"; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = live ? "#ffa024" : "#8d867a"; g.beginPath(); g.arc(0, 0, 10.5, 0, 7); g.fill();
@@ -735,7 +770,7 @@ let before = performance.now();
 function simulate() {
   const now = performance.now(); let dt = Math.min(2, (now - before) / 1000); before = now;
   for (; dt > 0; dt -= .05) {
-    const p = Math.min(.05, dt); continueRemoving(p); walk(p);
+    const p = Math.min(.05, dt); continueRemoving(p); walk(p); if (mode === "tutorial") tutorial.tick();
     if (paused) continue; // while paused you can look at everything, and the labels stay still so you can read them
     time += p; if (run) advance(p * speed);
     floats = floats.filter((f) => (f.t += p) < 2.4); for (const id in bubbles) if ((bubbles[id].t += p) >= 5) delete bubbles[id];
@@ -762,7 +797,7 @@ function outputNear() {
   for (const c of belts) if (c.cells.length > 1) { const [a, b] = c.cells.at(-1); check((a + .5) * T, (b + .5) * T, { m: machineById(c.from), output: c.output, belt: c }, c.to ? 16 : undefined); }
   return best;
 }
-function messageNear() { for (const c of belts) for (const m of c.carrying ?? []) { const p = pointAt(c.track, m.d); if (Math.hypot(p.x - mouse.x, p.y - mouse.y) < 24) return m; } }
+function messageNear() { for (const c of belts) for (const m of c.carrying ?? []) { const p = pointAt(c.track, m.d); if (Math.hypot(p.x - mouse.x, p.y - mouse.y) < Math.max(24, 16 / view.k)) return m; } }
 const beltNear = () => belts.find((c) => c.track.points.some((q) => Math.hypot(q.x - mouse.x, q.y - mouse.y) < 14));
 // Holding right click removes what is underneath, like mining in Factorio.
 let removing = null;
@@ -809,7 +844,7 @@ canvas.onpointerdown = (e) => {
   if (tool && !p && !m) {
     const [x, y] = cell();
     if (!fits(x, y)) return notify("No hay espacio. Deja una casilla libre alrededor de cada máquina.");
-    machines.push({ id: `${tool}${number++}`, type: tool, x, y, kind: tool === "finder" ? kindInHand : undefined }); if (e.pointerType !== "mouse") tool = null; playSound("place"); return commit();
+    machines.push({ id: `${tool}${number++}`, type: tool, x, y, kind: tool === "finder" ? kindInHand : undefined }); if (e.pointerType !== "mouse" || mode === "tutorial") tool = null; playSound("place"); return commit();
   }
   if (tool) take(null);
   if (connecting) { lay(); return dropBelt(); }
@@ -866,7 +901,7 @@ addEventListener("keydown", (e) => {
   if (openDialog) { if (n >= 0) assignSlot(n); return; }
   if (ARROWS[pressedKey]) { e.preventDefault(); return pressed.add(pressedKey); }
   if (pressedKey === "c") return center();
-  if (e.key === "Escape") { take(null); $("result").hidden = $("ai-notice").hidden = true; }
+  if (e.key === "Escape") { take(null); $("result").hidden = $("ai-notice").hidden = true; if (mode === "tutorial") $("guide").hidden = false; }
   else if (pressedKey === "q") { const m = tool ? null : machineAt(mouse.x, mouse.y); take(m?.type, m?.kind); }
   else if (e.key === "Delete" || e.key === "Backspace") deleteSelected();
   else if (n >= 0) take(settings.bar[n] === tool ? null : settings.bar[n]);
@@ -903,21 +938,23 @@ const script = (m) => [["sorter", { type: m.claim ? "claim" : "question", output
 
 function paintMenu() {
   let p = 0; try { p = readSaved("factory")?.passed ?? 0; } catch { /* damaged save: starts from zero */ }
+  const isNew = !p && !settings.tutorial; $("tutorial").classList.toggle("main", isNew); $("play").classList.toggle("main", !isNew); // the green one is where to start
   $("play").lastChild.textContent = p >= 3 ? tr("3 niveles completados. Usa IA real.") : p ? tr("Continuar en el nivel {}. Usa IA real.", p + 1) : tr("Tres niveles para aprender jugando. Usa IA real.");
 }
 function goToMenu() {
-  stopRun(); mode = "menu"; document.body.classList.add("in-menu"); $("result").hidden = $("code").hidden = true; $("show-code").setAttribute("aria-pressed", false);
+  stopRun(); mode = "menu"; tutorial.end(); document.body.classList.add("in-menu"); $("result").hidden = $("code").hidden = true; $("show-code").setAttribute("aria-pressed", false);
   tool = connecting = drag = null; speed = 1; lastCases = [];
   machines = DEMO_FACTORY.machines.map(([type, x, y]) => ({ id: type, type, x, y })); belts = DEMO_FACTORY.belts.map(([from, output, to]) => ({ from, output, to, carrying: [] })); route();
   run = { control: new AbortController(), demo: true, waiting: demoCases(), all: [], clock: 9, end: 0 };
   center(); paintMenu(); refresh();
 }
 function enter(which) {
-  stopRun(); mode = which; document.body.classList.remove("in-menu"); lastCases = []; tool = null; speed = settings.speed; $("message").value = "";
-  loadGame(); center(); refresh(); warnAI();
+  stopRun(); tutorial.end(); mode = which; paused = false; $("result").hidden = true; document.body.classList.remove("in-menu"); lastCases = []; tool = null; speed = which === "tutorial" ? 1 : settings.speed; $("message").value = "";
+  loadGame(); if (which === "tutorial") tutorial.begin(); center(); refresh(); warnAI();
 }
 // Every time you enter a screen with real AI, unless you asked not to see it again.
 function warnAI() { $("ai-notice-never").checked = false; $("ai-notice").hidden = !settings.warnAI || mode === "menu" || isSimulated(); }
+$("tutorial").onclick = () => enter("tutorial");
 $("play-no-ai").onclick = () => { withAI = false; enter("campaign"); };
 $("play").onclick = () => requestAI("campaign");
 for (const b of $("ai-mode").children) b.onclick = () => { if (b.dataset.real) return sandboxAI || requestAI("sandbox"); sandboxAI = false; lastCases = []; refresh(); };
@@ -966,7 +1003,7 @@ setupEncyclopedia((type) => {
 });
 makeDraggable(document.querySelectorAll(".panel, dialog"));
 for (const d of [$("window"), $("encyclopedia")]) { d.onclick = (e) => { if (e.target === d || e.target.closest(".close")) d.close(); }; }
-$("window").onclose = () => { opened = null; if (selected?.type) select(null); };
+$("window").onclose = () => { if (mode === "tutorial" && opened) tutorial.opened(opened.type); opened = null; if (selected?.type) select(null); };
 $("v-remove").onclick = () => deleteSelected();
 $("v-more").onclick = () => { const t = opened.type; $("window").close(); openEncyclopedia(t); };
 addEventListener("click", (e) => { if (e.target.closest?.("button")) playSound("click"); });

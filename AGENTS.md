@@ -37,6 +37,7 @@ The frontend has no build step. Changes in `factory/web/` show on reload; Python
 | `compressor.py` | Starts Headroom and provides the connection. If it fails, the game goes direct |
 | `model.py` | `create_model()`: the client for any provider. `try_out()`: checks a connection before saving it |
 | `factory/web/game.js` | Levels, simulation, drawing, controls, menu and settings |
+| `factory/web/tutorial.js` | The tutorial: its steps, its marks on the ground and when each one is done |
 | `factory/web/encyclopedia.js` | Each machine's texts, the cards, and the E window |
 | `factory/web/language.js` | The English translations and `tr()` |
 | `factory/web/old-saves.js` | Reading and writing what is saved in the browser, and converting saves from before the code was in English |
@@ -86,6 +87,17 @@ Once the terms are accepted, every entry to a screen with real AI shows a small 
 `POST /api/key/login` gives the address the browser goes to, and OpenRouter sends it back to `GET /connect` with a single-use code. The server exchanges it for the key, stores it in the keyring and returns to the menu with `/?connection=` and one word, never with data. The `state` and the verifier live only in memory, work once and expire after 10 minutes: don't remove them, they stop another page from connecting the game to someone else's account.
 
 If the game is ever published, this is the way: each visitor pays for their own use. To keep the rule of never receiving keys, the browser would have to do the exchange and talk to OpenRouter directly, without the key passing through a server of ours.
+
+### Tutorial
+
+`mode` is `tutorial`: its own factory, always with simulated AI and never saved. `tutorial.js` holds the steps and sees the game only through the object that `game.js` passes to `createTutorial()`.
+
+- **A step ends when the player does it, not when they press “next”.** The only buttons are where there is something to look at.
+- Steps aren't counted: the current one is the first whose `done()` is false, worked out from what is built. That is why undoing or removing something needs no extra code. `seen` keeps only what can't be read from the factory. Steps marked `again` show up in part 2 only if what was built in part 1 is gone.
+- Time stops by itself on the first reply so the message can be opened (`tick()`), and Ana's message is lost on purpose: it teaches how to find what is missing.
+- Start is disabled except in the steps that ask for it (`ready`).
+- On finishing, `leaveTutorial()` copies the factory to the levels and starts at level 2, only if nothing had been built there. Otherwise the saved game isn't touched.
+- `settings.tutorial` only decides which menu button is green.
 
 ### Languages
 
@@ -235,7 +247,7 @@ machines.create_model = forbidden
 uvicorn.run(server.app, host="127.0.0.1", port=8125, log_level="warning")
 ```
 
-What to check after a change: the three levels without AI, both languages, that a badly built factory loses, the Person (approve and reject), the E window, a console without errors, a 375 px width, and the interface size at 60% and 120%.
+What to check after a change: the tutorial from start to finish, the three levels without AI, both languages, that a badly built factory loses, the Person (approve and reject), the E window, a console without errors, a 375 px width, and the interface size at 60% and 120%.
 
 ## Problem log
 

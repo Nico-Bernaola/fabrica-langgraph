@@ -24,12 +24,13 @@ uv run python -m factory
 
 Then open http://localhost:8123
 
-**You don't need an API key to try it:** choose “Play without AI” or “Sandbox”.
+**You don't need an API key to try it:** start with “Tutorial”, or choose “Play without AI” or “Sandbox”.
 
 The game is in Spanish and English. Switch languages in the menu or in Settings.
 
 ## Modes
 
+- **Tutorial:** you build your first factory step by step, with simulated AI. If you haven't started the levels, your factory comes with you to level 2.
 - **Play:** three levels and a free mode, with real AI. It needs a key from your AI provider and spends tokens.
 - **Play without AI:** the same levels with simulated AI. It shares its progress with “Play”.
 - **Sandbox:** every machine, no goals, and random customers. It starts with simulated AI; switch to yours at the top.

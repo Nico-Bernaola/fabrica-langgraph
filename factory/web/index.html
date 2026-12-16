@@ -22,6 +22,7 @@
   <canvas id="canvas" aria-label="Fábrica. Construye con las máquinas de la barra."></canvas>
   <div id="camera"><button type="button" id="zoom-in" aria-label="Acercar">+</button><button type="button" id="zoom-out" aria-label="Alejar">−</button><button type="button" id="center" aria-label="Centrar la fábrica (tecla C)"><i aria-hidden="true"></i></button></div>
   <p id="paused-badge" role="status" hidden>En pausa</p>
+  <section id="guide" class="panel" role="status" aria-label="Tutorial" hidden></section>
   <aside id="card" class="panel" hidden></aside>
   <section id="decision" class="panel" role="dialog" aria-label="Decisión pendiente" hidden></section>
   <section id="result" class="panel" role="dialog" aria-label="Resultado" hidden></section>
@@ -55,6 +56,7 @@
   <div>
     <h1>Fábrica</h1>
     <p>Construye con máquinas y cintas un asistente que atienda a los clientes.</p>
+    <button type="button" id="tutorial"><b>Tutorial</b><span>Arma tu primera fábrica paso a paso. Sin clave y sin costo.</span></button>
     <button type="button" id="play"><b>Jugar</b><span></span></button>
     <button type="button" id="play-no-ai"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
     <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. Con IA simulada o la tuya.</span></button>
