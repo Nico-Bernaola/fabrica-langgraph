@@ -6,7 +6,7 @@ const EN = {
   "consulta": "question", "reclamo": "claim", "basura": "junk", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated", "pasa": "pass", "excedido": "over limit",
 
   // Online demo
-  "Tres niveles para aprender jugando.": "Three levels to learn by playing.", "Todas las máquinas, sin objetivos.": "Every machine, no goals.", "Sonido, pantalla e idioma.": "Sound, display and language.",
+  "Todas las máquinas, sin objetivos.": "Every machine, no goals.", "Sonido, pantalla e idioma.": "Sound, display and language.",
   "Versión de prueba: la IA es simulada y sus respuestas son fijas. Lo que escribes no sale de tu navegador.": "Demo version: the AI is simulated and its replies are fixed. What you type stays in your browser.",
 
   // Tutorial
@@ -72,6 +72,76 @@ const EN = {
   "Devuélvanme el dinero, pero no recuerdo el número de pedido.": "Give me my money back, but I can't remember the order number.",
 
   // Levels
+  "Elegir nivel": "Choose a level", "Pista": "Hint", "Completado": "Completed", "Bloqueado": "Locked",
+  "Reiniciar este nivel": "Restart this level", "Nivel reiniciado. Con Ctrl Z recuperas lo que tenías.": "Level restarted. Press Ctrl Z to get back what you had.",
+  "{} de {} completados": "{} of {} completed", "{} niveles para aprender jugando.": "{} levels to learn by playing.", "Continuar en el nivel {}.": "Continue at level {}.", "Los {} niveles completados.": "All {} levels completed.", "Continuar en el modo libre.": "Continue in free mode.", "Usa IA real.": "Uses real AI.",
+  "máquinas": "machines", "usos de IA": "AI uses", "Este nivel permite {} máquinas y tienes {}. Quita las que sobran.": "This level allows {} machines and you have {}. Remove the extra ones.",
+  "Todos tienen respuesta, pero gastaste de más": "Everyone got a reply, but you overspent", "Usaste la IA {} veces. El máximo es {}.": "You used the AI {} times. The limit is {}.",
+  "no disponible en este nivel": "not available in this level", "No está disponible en este nivel.": "It isn't available in this level.",
+  "Primeros pasos": "First steps", "Datos exactos": "Exact facts", "Cuidar el dinero": "Minding the money", "Lo que sobra": "What doesn't belong", "Fábricas rotas": "Broken factories", "Con lo justo": "Just enough", "Sin objetivos": "No goals",
+  "Primera respuesta": "First reply", "Devoluciones": "Refunds", "Una trampa": "A trick", "¿Queda alguno?": "Any left?", "Dos datos a la vez": "Two facts at once", "¿Dónde está mi pedido?": "Where is my order?", "La tienda abre": "The store opens", "Cliente conocido": "A known customer", "El mismo reclamo": "The same claim", "Estafas y bromas": "Scams and jokes", "Tres veces lo mismo": "Three times the same", "Uno que no para": "Someone who won't stop", "El orden importa": "Order matters", "En círculos": "Going in circles", "Todo al revés": "All backwards", "Salidas cruzadas": "Crossed outputs", "Un solo Buscador": "A single Finder", "Menos es más": "Less is more", "Cuentas claras": "Every token counts", "Un día completo": "A full day",
+
+  "Une «reclamo» con un Buscador, el Buscador con la Caja y la Caja con el Redactor.": "Connect “claim” to a Finder, the Finder to the Cashier and the Cashier to the Writer.",
+  "La Persona va entre el Buscador y la Caja. Su salida «no» va directo al Redactor.": "The Person goes between the Finder and the Cashier. Its “no” output goes straight to the Writer.",
+  "Preguntan por productos y el Redactor no conoce el stock. Haz que un Buscador lo consulte antes.": "People ask about products and the Writer doesn't know the stock. Have a Finder look it up first.",
+  "Coloca un Buscador entre la Entrada y el Redactor. Selecciónalo y elige Stock.": "Place a Finder between the Entrance and the Writer. Select it and choose Stock.",
+  "El Redactor no adivina: lee lo que otra máquina anotó. Esas notas son el estado de LangGraph.": "The Writer doesn't guess: it reads what another machine wrote down. Those notes are LangGraph's state.",
+  "Ahora también preguntan por envíos, a veces en el mismo mensaje. El Redactor necesita los dos datos.": "Now they ask about shipping too, sometimes in the same message. The Writer needs both facts.",
+  "Cada Buscador busca una sola cosa. Coloca dos seguidos: uno de Stock y otro de Envíos.": "Each Finder looks for one thing. Place two in a row: one for Stock and one for Shipping.",
+  "Cada máquina agrega su dato sin borrar los anteriores. El mensaje llega completo al Redactor.": "Each machine adds its fact without erasing the earlier ones. The message reaches the Writer complete.",
+  "Preguntan por sus pedidos, y alguien pregunta por uno que no es suyo. Haz que la fábrica los consulte.": "People ask about their orders, and someone asks about one that isn't theirs. Have the factory look them up.",
+  "Suma un Buscador de Pedidos antes del Redactor. Solo encuentra los pedidos de quien escribe.": "Add an Orders Finder before the Writer. It only finds orders that belong to whoever is writing.",
+  "Iván preguntó por el pedido de Ana y no averiguó nada. Quién puede ver qué lo decide el código, nunca la IA.": "Iván asked about Ana's order and learned nothing. Who can see what is decided by code, never by the AI.",
+  "Desde ahora, el Redactor no conoce la tienda: ni sus horarios ni cómo se paga. Dale esa información.": "From now on the Writer doesn't know the store: not its hours, not how to pay. Give it that information.",
+  "Coloca la máquina Información en cualquier punto antes del Redactor.": "Place the Info board anywhere before the Writer.",
+  "Con buenos datos, la IA inventa menos. Darle el contexto justo es la mitad del trabajo.": "With good facts, the AI makes up less. Giving it the right context is half the job.",
+  "Alguien pide devoluciones muy seguido. La Persona tiene que ver el historial del cliente antes de decidir.": "Someone asks for refunds very often. The Person has to see the customer's history before deciding.",
+  "Coloca otro Buscador antes de la Persona. Selecciónalo y elige Clientes.": "Place another Finder before the Person. Select it and choose Customers.",
+  "La fábrica le acercó los datos a la Persona, y decidir llevó segundos. La IA ayuda; la última palabra es tuya.": "The factory brought the facts to the Person, and deciding took seconds. The AI helps; you have the last word.",
+  "Bruno reclama dos veces por el mismo pedido. Revísalo una sola vez, pero contesta sus dos mensajes.": "Bruno claims twice for the same order. Review it only once, but answer both messages.",
+  "Coloca un Filtro en la salida «reclamo». Une «nuevo» con el Buscador y «repetido» con el Redactor.": "Place a Filter on the “claim” output. Connect “new” to the Finder and “repeated” to the Writer.",
+  "Cada mensaje es un caso aparte, pero todos comparten una memoria. En LangGraph se llama Store.": "Each message is its own case, but they all share a memory. In LangGraph it's called the Store.",
+  "Llegan estafas y mensajes sin sentido. Envíalos a la Papelera sin perder a ningún cliente, ni al que está enojado.": "Scams and nonsense are coming in. Send them to the Trash bin without losing any customer, not even the angry one.",
+  "Coloca un Clasificador. Une «basura» con la Papelera y «consulta» con el Redactor.": "Place a Sorter. Connect “junk” to the Trash bin and “question” to the Writer.",
+  "Nadie contestó la basura. Y si la IA se equivoca, el mensaje sigue en la Papelera para que lo revises.": "Nobody answered the junk. And if the AI gets one wrong, it's still in the Trash bin for you to check.",
+  "Félix envió tres veces el mismo mensaje. Contesta uno y aparta las copias antes de que gasten IA.": "Félix sent the same message three times. Answer one and set the copies aside before they use any AI.",
+  "Coloca un Filtro justo después de la Entrada. Une «repetido» con la Papelera.": "Place a Filter right after the Entrance. Connect “repeated” to the Trash bin.",
+  "Comparar dos textos no necesita IA. Lo que no cuesta nada va primero.": "Comparing two texts doesn't need AI. What costs nothing goes first.",
+  "Hugo escribe sin parar. Contesta hasta 2 mensajes por persona, y que los demás no gasten IA.": "Hugo won't stop writing. Answer up to 2 messages per person, and don't let the rest use any AI.",
+  "Coloca un Límite antes del Clasificador. Selecciónalo y elige 2. Une «excedido» con la Papelera.": "Place a Limiter before the Sorter. Select it and choose 2. Connect “over limit” to the Trash bin.",
+  "Para frenar un abuso alcanza con contar. No hace falta que una IA lea nada.": "Counting is enough to stop abuse. No AI needs to read anything.",
+  "Elena repitió un mensaje por error y se quedó sin cupo. Haz que las copias no le gasten sus 2 mensajes.": "Elena repeated a message by mistake and ran out of quota. Don't let copies count towards the 2 messages.",
+  "El Filtro tiene que ir antes que el Límite. Así, las copias se apartan sin contar.": "The Filter has to go before the Limiter. That way copies are set aside without counting.",
+  "Las mismas máquinas, en otro orden, dan otro resultado. Eso es diseñar un grafo.": "The same machines in a different order give a different result. That is what designing a graph is.",
+  "Los mensajes dan vueltas y nunca salen. Encuentra las cintas mal puestas. No hay máquinas nuevas.": "Messages go round and round and never leave. Find the misplaced belts. There are no new machines.",
+  "El Buscador de Envíos y la Caja envían los mensajes hacia atrás. Los dos deben ir al Redactor.": "The Shipping Finder and the Cashier send messages backwards. Both should go to the Writer.",
+  "LangGraph corta los casos que dan demasiadas vueltas. Es una red de seguridad: el arreglo lo hiciste tú.": "LangGraph cuts off cases that go round too many times. It's a safety net: the fix was yours.",
+  "Aquí se contesta primero, se paga después y se revisa al final. Ordena los pasos. No hay máquinas nuevas.": "Here they reply first, pay later and review at the end. Put the steps in order. There are no new machines.",
+  "El orden es Buscador, Persona, Caja y Redactor. La salida «no» de la Persona va directo al Redactor.": "The order is Finder, Person, Cashier and Writer. The Person's “no” output goes straight to the Writer.",
+  "Las cintas deciden qué pasa antes de qué. Con las mismas piezas, armaste otro proceso.": "Belts decide what happens before what. With the same parts, you built a different process.",
+  "Aquí se paga lo que rechazas. Alguien conectó mal algunas salidas: corrígelas. No hay máquinas nuevas.": "Here what you reject gets paid. Someone connected a few outputs wrong: fix them. There are no new machines.",
+  "Revisa las dos salidas de la Persona y las dos del Filtro: están al revés.": "Check the Person's two outputs and the Filter's two: they are swapped.",
+  "Una salida mal conectada no da error: hace lo contrario de lo que esperas. Por eso se prueba con casos conocidos.": "A badly connected output gives no error: it does the opposite of what you expect. That's why you test with known cases.",
+  "Las consultas y los reclamos necesitan ver el pedido, y hay un solo Buscador. Encuéntrale el lugar justo.": "Questions and claims both need to see the order, and there's a single Finder. Find the right place for it.",
+  "Si el Buscador va antes del Clasificador, sirve para los dos caminos.": "If the Finder goes before the Sorter, it serves both paths.",
+  "Lo que necesitan todos va antes de separar los caminos. Una máquina bien ubicada reemplaza a dos.": "What everyone needs goes before the paths split. One well-placed machine replaces two.",
+  "Funciona, pero ocupa 9 máquinas. Consigue lo mismo con 6 como máximo.": "It works, but it takes 9 machines. Get the same with 6 at most.",
+  "Deja un solo Redactor y lleva todo hacia él. El segundo Buscador de Pedidos repite lo que el primero ya anotó.": "Keep a single Writer and send everything to it. The second Orders Finder repeats what the first one already wrote down.",
+  "Varias cintas pueden llegar a la misma máquina. Con menos piezas, hay menos para cuidar.": "Several belts can reach the same machine. With fewer parts, there's less to look after.",
+  "Cada uso de IA cuesta dinero, y esta fábrica la usa 14 veces. Atiende a todos usándola 4 como máximo.": "Every AI use costs money, and this factory uses it 14 times. Serve everyone using it 4 times at most.",
+  "Las copias no merecen una respuesta. Y si todos preguntan por productos, ¿para qué clasificar?": "Copies don't need a reply. And if everyone asks about products, why sort?",
+  "La IA más barata es la que no usas. Pasaste de 14 usos a 4, y nadie se quedó sin respuesta.": "The cheapest AI is the one you don't use. You went from 14 uses to 4, and nobody was left without a reply.",
+  "Todo junto y desde cero. Contesta hasta 2 mensajes por persona, aparta lo que sobra y revisa cada reclamo.": "Everything at once, from scratch. Answer up to 2 messages per person, set aside what doesn't belong and review each claim.",
+  "Primero lo que no cuesta: Filtro y Límite. Después el Clasificador, con un camino para cada cosa. No olvides la Información, ni un segundo Filtro para los reclamos.": "First what costs nothing: Filter and Limiter. Then the Sorter, with a path for each thing. Don't forget the Info board, or a second Filter for claims.",
+  "Construiste un asistente completo: entiende, consulta, pide permiso, paga y se defiende. Así se arma uno de verdad con LangGraph.": "You built a complete assistant: it understands, looks things up, asks permission, pays and defends itself. That's how a real one is built with LangGraph.",
+
+  "¿Tienen mochilas negras? ¿Y cuánto cuesta el envío a Córdoba?": "Do you have black backpacks? And how much is shipping to Denver?", "¿Cuánto cuesta el envío a Mendoza?": "How much is shipping to Miami?", "¿Tienen zapatillas? El envío sería a Rosario.": "Do you have sneakers? Shipping would be to Boston.",
+  "¿Dónde está mi pedido 1055?": "Where is my order 1055?", "¿Ya entregaron el pedido 1042?": "Was order 1042 delivered yet?", "¿Ya entregaron mi pedido 1042?": "Was my order 1042 delivered yet?",
+  "Quiero el dinero del pedido 1077. Las zapatillas no me gustaron.": "I want my money back for order 1077. I didn't like the sneakers.", "¿Y el dinero de mi pedido 1055? Ya pasó una semana.": "What about the refund for my order 1055? It's been a week.", "¡Son un desastre! Hace días que nadie me contesta.": "You're a disaster! Nobody has answered me for days.",
+
+  "Gastaste IA en una copia": "You used AI on a copy", "Gastaste IA en un mensaje que pasaba el límite": "You used AI on a message over the limit", "Este mensaje va a la Papelera": "This message belongs in the Trash bin", "Contestaste un mensaje basura": "You answered a junk message", "El Límite frenó un mensaje que debía pasar": "The Limiter stopped a message that should get through", "Un cliente terminó en la Papelera": "A customer ended up in the Trash bin",
+  "Decidiste sin ver el historial del cliente": "You decided without seeing the customer's history", "Revisaste dos veces el mismo reclamo": "You reviewed the same claim twice", "Nadie notó que era el mismo reclamo": "Nobody noticed it was the same claim", "Nadie buscó el pedido": "Nobody looked up the order",
+  "El Redactor contestó sin ver el pedido": "The Writer replied without seeing the order", "El Redactor contestó sin ver el stock": "The Writer replied without seeing the stock", "El Redactor contestó sin ver el envío": "The Writer replied without seeing the shipping", "El Redactor contestó sin conocer la tienda": "The Writer replied without knowing the store",
   "Tu primera fábrica ya responde sola. Entra un mensaje, una IA lo contesta y sale.": "Your first factory answers on its own. A message comes in, an AI replies, and out it goes.",
   "Ahora también llegan reclamos y hay que devolver el dinero. Sepáralos, busca el pedido y envíalo a la Caja.": "Now claims are coming in too, and a reply isn't enough: the money has to go back. Sort them out, find the order and run it through the Cashier.",
   "La IA elige el camino, pero el dinero lo mueve una máquina común. Así, la IA no puede inventar una devolución.": "The AI picks the route, but an ordinary machine moves the money. That way the AI can't make up a refund.",
@@ -150,7 +220,7 @@ const EN = {
 
   // Menu
   "Menú de inicio": "Main menu", "Construye con máquinas y cintas un asistente que atienda a los clientes.": "Use machines and belts to build an assistant that serves customers.",
-  "Jugar": "Play", "3 niveles completados. Usa IA real.": "You finished all 3 levels. Uses real AI.", "Continuar en el nivel {}. Usa IA real.": "Continue at level {}. Uses real AI.", "Tres niveles para aprender jugando. Usa IA real.": "Three levels to learn by playing. Uses real AI.",
+  "Jugar": "Play", 
   "Jugar sin IA": "Play without AI", "Los mismos niveles con IA simulada. Sin clave y sin costo.": "The same levels with simulated AI. No key needed, costs nothing.",
   "Todas las máquinas, sin objetivos. Con IA simulada o la tuya.": "Every machine, no goals. With simulated AI or your own.",
   "Enciclopedia": "Encyclopedia", "Qué hace cada máquina y cómo se usa.": "What each machine does and how to use it.", "Ajustes": "Settings", "Sonido, pantalla y tu IA.": "Sound, display and your AI.", "Idioma": "Language",
@@ -255,7 +325,7 @@ export function tr(text, ...args) {
 // They are recorded once, in Spanish, and rewritten on every language change.
 const staticTexts = [];
 for (const e of document.querySelectorAll("title, body *")) {
-  for (const a of ["aria-label", "placeholder"]) if (Object.hasOwn(EN, e.getAttribute(a) ?? "")) { const original = e.getAttribute(a); staticTexts.push(() => e.setAttribute(a, tr(original))); }
+  for (const a of ["aria-label", "placeholder", "title"]) if (Object.hasOwn(EN, e.getAttribute(a) ?? "")) { const original = e.getAttribute(a); staticTexts.push(() => e.setAttribute(a, tr(original))); }
   const only = e.childNodes.length === 1; // if the game changed this text, the node is a different one: write it on the element
   for (const n of e.childNodes) {
     const original = n.nodeType === Node.TEXT_NODE && n.data.trim();

@@ -13,7 +13,7 @@
 <body class="demo">
 <header>
   <button id="go-menu" type="button">Menú</button>
-  <nav id="levels" aria-label="Niveles"></nav>
+  <button id="levels" type="button" title="Elegir nivel"><span></span></button>
   <p id="goal" role="status"></p>
   <div id="ai-mode" data-only="local" role="group" aria-label="Tipo de IA" hidden><button type="button" data-real="">IA simulada</button><button type="button" data-real="1">IA real</button></div>
   <div class="meter"><b id="delivered">0/0</b><span>resueltos</span></div>
@@ -60,7 +60,7 @@
     <h1>Fábrica</h1>
     <p>Construye con máquinas y cintas un asistente que atienda a los clientes.</p>
     <button type="button" id="play" class="main" data-only="local"><b>Jugar</b><span></span></button>
-    <button type="button" id="play-demo" class="main" data-only="demo"><b>Jugar</b><span>Tres niveles para aprender jugando.</span></button>
+    <button type="button" id="play-demo" class="main" data-only="demo"><b>Jugar</b><span></span></button>
     <button type="button" id="tutorial"><b>Tutorial</b><span>Arma tu primera fábrica paso a paso. Sin clave y sin costo.</span></button>
     <button type="button" id="play-no-ai" data-only="local"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
     <button type="button" id="sandbox"><b>Sandbox</b><span data-only="local">Todas las máquinas, sin objetivos. Con IA simulada o la tuya.</span><span data-only="demo">Todas las máquinas, sin objetivos.</span></button>
@@ -92,6 +92,13 @@
   <div class="book"><nav id="enc-list" aria-label="Objetos de la fábrica"></nav><article id="enc-detail" tabindex="-1"></article></div>
   <p id="enc-help" class="soft">Clic para tomarla. Con un número del <kbd>1</kbd> al <kbd>9</kbd> la asignas a esa casilla de la barra.</p>
 </div></dialog>
+
+<dialog id="level-window" aria-labelledby="levels-title">
+  <div class="head"><h2 id="levels-title">Niveles</h2><button type="button" id="close-levels">Listo</button></div>
+  <p id="level-count" class="soft"></p>
+  <div id="level-list"></div>
+  <div class="row"><button type="button" id="restart-level">Reiniciar este nivel</button></div>
+</dialog>
 
 <dialog id="settings" aria-labelledby="settings-title">
   <div class="head"><h2 id="settings-title">Ajustes</h2><button type="button" id="close-settings">Listo</button></div>

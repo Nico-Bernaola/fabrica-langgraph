@@ -22,6 +22,13 @@ function convert(x, key) {
   return typeof x === "string" && CODED.has(key) ? x.replace(/^[a-z]+/, (w) => (Object.hasOwn(WORDS, w) ? WORDS[w] : w)) : x;
 }
 // Null if there is nothing saved. A damaged entry fails: whoever calls decides what to do.
-export function readSaved(name) { const now = localStorage.getItem(name); return now ? JSON.parse(now) : convert(JSON.parse(localStorage.getItem(OLD[name]))); }
+export function readSaved(name) { const now = localStorage.getItem(name), g = now ? JSON.parse(now) : convert(JSON.parse(localStorage.getItem(OLD[name]))); return name === "factory" ? perLevel(g) : g; }
+// There used to be three levels and the free mode, numbered, all sharing one factory. Now each level keeps its own.
+const FIRST_LEVELS = ["first", "refunds", "trick", "free"];
+function perLevel(g) {
+  if (!g || g.factories) return g;
+  const { level = 0, passed = 0, ...factory } = g, id = FIRST_LEVELS[level] ?? "first";
+  return { level: id, done: FIRST_LEVELS.slice(0, Math.min(passed, 3)), factories: { [id]: factory } };
+}
 export const writeSaved = (name, data) => localStorage.setItem(name, JSON.stringify(data));
 export function eraseSaved(name) { localStorage.removeItem(name); localStorage.removeItem(OLD[name]); }

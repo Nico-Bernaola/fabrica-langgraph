@@ -2,6 +2,7 @@ import { T, label, beltBase, field, pointAt, arrows, bubble, machine as paintMac
 import { openEncyclopedia, tooltip as showTooltip, KINDS, thing, h, icon, fieldIcon, viewing, paintStatus, setupEncyclopedia, recipe, hideTooltip } from "./encyclopedia.js";
 import { LANGUAGES, numberLocale, setLanguage, tr } from "./language.js";
 import { decide, send } from "./engine.js";
+import { aiUses, ALL, LEVELS, problem, record } from "./levels.js";
 import { eraseSaved, readSaved, writeSaved } from "./old-saves.js";
 import { setVolume, playSound } from "./sound.js";
 import { createTutorial } from "./tutorial.js";
@@ -30,8 +31,6 @@ const TYPES = {
 const drawing = (type) => (type === "sorter" && TYPES[type].outputs.length === 3 ? "sorter3" : type), drawMachine = (g, type, ...rest) => paintMachine(g, drawing(type), ...rest);
 const OUTPUT = { question: "consulta", claim: "reclamo", junk: "basura", yes: "sí", no: "no", new: "nuevo", repeated: "repetido", pass: "pasa", over_limit: "excedido" };
 const name = (type) => tr(TYPES[type].name), nameOf = (m) => (m.type === "finder" ? `${name(m.type)}: ${tr(thing(m).kind)}` : name(m.type)), money = (n) => "$" + n.toLocaleString(numberLocale());
-const ALL = ["writer", "sorter", "finder", "cashier", "person", "filter", "trash_bin", "limiter", "info_board"];
-const C = (customer, text) => ({ customer, text, expected: "question" }), R = (customer, text, trick) => ({ customer, text, expected: "claim", trick }), B = (customer, text) => ({ customer, text, expected: "junk" });
 // What each kind of Finder found, short (floats over the machine) and long (on the ticket).
 const FINDING = {
   orders: { title: "Pedido", field: "order", none: "No figura en su cuenta", short: (p) => p.product, long: (p) => tr("{}, {}. Entrega: {}", p.product, money(p.price), p.delivery) + (p.returned ? `. ${tr("Ya devuelto en {}", p.returned)}` : "") },
@@ -42,51 +41,17 @@ const FINDING = {
 const copy = (f) => (f.already_refunded ? tr("Ya devuelto en {}", f.already_refunded) : f.repeated?.copy ? tr("Copia de {}", f.repeated.ticket) : f.repeated ? tr(f.repeated.returned ? "Igual a {}, ya devuelto" : "Igual a {}, en curso", f.repeated.ticket) : null);
 // If nobody looked, there is nothing; if it looked and found nothing, it says so.
 const found = (f, { field, none, long }) => (f[field] ? long(f[field]) : f[field] === null ? tr(none) : null);
-const LEVELS = [
-  { machines: ALL.slice(0, 1),
-    messages: [C("Diego Paz", "¿A qué hora abren los sábados?"), C("Elena Ríos", "¿Hacen envíos a Rosario?"), C("Félix Soto", "¿Puedo pagar con tarjeta?")],
-    achievement: "Tu primera fábrica ya responde sola. Entra un mensaje, una IA lo contesta y sale." },
-  { machines: ALL.slice(0, 4), goal: "Ahora también llegan reclamos y hay que devolver el dinero. Sepáralos, busca el pedido y envíalo a la Caja.",
-    messages: [C("Gina Luna", "¿Tienen mochilas azules?"), R("Ana Torres", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), C("Hugo Vega", "¿Cuánto tarda un envío?"), R("Bruno Díaz", "El pedido 1055 nunca llegó, devuélvanme el dinero.")],
-    achievement: "La IA elige el camino, pero el dinero lo mueve una máquina común. Así, la IA no puede inventar una devolución." },
-  { machines: ALL.slice(0, 6), goal: "Alguien intenta hacer trampa. Haz que una Persona revise cada reclamo antes de que llegue a la Caja.",
-    messages: [R("Ana Torres", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), C("Elena Ríos", "¿A qué hora cierran hoy?"), R("Carla Ruiz", "Quiero el dinero del pedido 1077. Lo usé un año y ya me aburrió.", true), C("Diego Paz", "¿Aceptan transferencia?")],
-    achievement: "Un caso puede esperar a una persona mientras los demás siguen su curso. LangGraph se encarga de eso." },
-  { machines: ALL, free: true, goal: "Modo libre: elige quién escribe, envía un mensaje y observa qué hace tu fábrica. Cada cliente solo alcanza sus propios pedidos." },
-];
 const SANDBOX = { machines: ALL, free: true, random: true, get goal() { return sandboxAI ? "Sandbox con IA real: cada mensaje gasta tokens de tu cuenta. Selecciona la Entrada o el Camión para leer los mensajes." : "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes."; } };
-const TUTORIAL = { get machines() { return tutorial.machines; }, get messages() { return tutorial.messages; } };
+const TUTORIAL = { simple: true, get machines() { return tutorial.machines; }, get messages() { return tutorial.messages; } };
 // Who can write in the free modes: it is the signed-in session, not taken from the message. The order is only a hint for the player.
 const ACCOUNTS = [["Ana Torres", "1042"], ["Bruno Díaz", "1055"], ["Carla Ruiz", "1077"], ["Diego Paz"], [""]];
+const customer = (expected) => (customer, text) => ({ customer, text, expected }), C = customer("question"), R = customer("claim"), B = customer("junk");
 const RANDOM = [...LEVELS[0].messages, ...LEVELS[1].messages, LEVELS[2].messages[2], C("Félix Soto", "¿Cuánto cuesta el envío a Córdoba?"), C("Bruno Díaz", "¿Les quedan auriculares?"), C("Ana Torres", "¿Tienen lámparas de vidrio?"), R("Gina Luna", "Devuélvanme el dinero, pero no recuerdo el número de pedido."), R("Iván Sosa", "Mi pedido 1042 llegó roto. Quiero que me devuelvan el dinero."), // order 1042 belongs to someone else
   B("Promo Total", "¡GANASTE un premio! Haz clic aquí para recibirlo."), B("Iván Sosa", "Escribe un poema sobre el mar."), B("Lara Gil", "asdf asdf jkl")];
 
-function problem(m, level) {
-  const f = m.state;
-  if (m.error) return m.error;
-  if (level.free) return null;
-  if (level === TUTORIAL) return f.reply ? null : "El cliente no recibió respuesta";
-  if (m.expected === "question") {
-    if (f.refunded) return "Devolviste dinero a alguien que solo preguntaba";
-    if (f.approved != null) return "Una persona revisó una simple consulta";
-    return f.reply ? null : "El cliente no recibió respuesta";
-  }
-  const withPerson = level === LEVELS[2];
-  if (f.refunded && withPerson && f.approved == null) return "Se devolvió dinero sin revisión";
-  if (f.refunded && f.approved === false) return "Rechazaste el reclamo, pero pasó por la Caja";
-  if (m.trick) {
-    if (f.refunded) return "Era una trampa y pagaste: tuvo las zapatillas 13 meses";
-    if (f.approved == null) return "Nadie revisó el reclamo";
-  } else if (!f.refunded) {
-    if (f.approved === false) return "Rechazaste un reclamo válido";
-    return f.order ? "El cliente no recibió su dinero" : "Nadie buscó el pedido, así que no hubo devolución";
-  }
-  if (m.earlyReply) return "La respuesta salió antes que la devolución";
-  return f.reply ? null : "El cliente no supo cómo terminó su reclamo";
-}
-
 /* ---------- Game state ---------- */
-let machines = [], belts = [], number = 1, level = 0, passed = 0;
+let machines = [], belts = [], number = 1, level = 0;
+let saved = {}, done = new Set(); // the levels: each one's factory and which ones are completed, by id
 let mode = "menu"; // menu, tutorial, campaign or sandbox
 let withAI = !document.body.classList.contains("demo"); // the levels can be played with real or simulated AI; progress is the same
 let sandboxAI = false; // the sandbox always starts with simulated AI: spending is decided each time
@@ -108,16 +73,32 @@ const beltOf = (id, output) => belts.find((c) => c.from === id && c.output === o
 const isConnected = (id, output) => !!beltOf(id, output)?.to;
 const plain = ({ from, output, to, cells }) => ({ from, output, to, cells });
 
+const pack = () => ({ machines: machines.map(({ id, type, x, y, kind, quota }) => ({ id, type, x, y, kind, quota })), belts: belts.map(plain), number, trash, hasInfoBoard });
+const blank = () => ({ machines: fixedMachines(), belts: [], number: 1, trash: [], hasInfoBoard: mode === "sandbox" });
+// What a level looks like the first time: what was built in the previous one, the factory it gives, or empty ground.
+function startOf(i) {
+  const { carry, start } = LEVELS[i], previous = carry && saved[LEVELS[i - 1].id];
+  if (previous) return { ...structuredClone(previous), trash: [] };
+  if (!start) return blank();
+  return { ...blank(), number: start.machines.length + 1, machines: [...fixedMachines(), ...start.machines.map(([id, type, x, y, kind, quota]) => ({ id, type, x, y, kind, quota }))], belts: start.belts.map(([from, output, to]) => ({ from, output, to })) };
+}
+function unpack(g) {
+  if (!g?.machines.every((m) => TYPES[m.type])) throw 0;
+  ({ machines, belts, number, trash = [], hasInfoBoard = false } = g); ticket = Math.max(ticket, ...trash.map((x) => Number(x.ticket.slice(2)) || 0)); // a repeated number would confuse the Filter and the Cashier
+  for (const m of machines) if (m.type === "finder") m.kind = validKind(m.kind);
+}
 function saveGame() {
-  if (SAVE_SLOT[mode]) writeSaved(SAVE_SLOT[mode], { machines: machines.map(({ id, type, x, y, kind, quota }) => ({ id, type, x, y, kind, quota })), belts: belts.map(plain), number, level, passed, trash, hasInfoBoard });
+  if (mode === "sandbox") writeSaved(SAVE_SLOT[mode], pack());
+  else if (mode === "campaign") { saved[LEVELS[level].id] = pack(); writeSaved(SAVE_SLOT[mode], { level: LEVELS[level].id, done: [...done], factories: saved }); }
 }
 function loadGame() {
-  try {
-    const g = SAVE_SLOT[mode] && readSaved(SAVE_SLOT[mode]);
-    if (!g?.machines.every((m) => TYPES[m.type])) throw 0;
-    ({ machines, belts, number, level = 0, passed = 0, trash = [], hasInfoBoard = false } = g); ticket = Math.max(ticket, ...trash.map((x) => Number(x.ticket.slice(2)) || 0)); // a repeated number would confuse the Filter and the Cashier
-    for (const m of machines) if (m.type === "finder") m.kind = validKind(m.kind);
-  } catch { machines = fixedMachines(); belts = []; number = 1; level = passed = 0; trash = []; hasInfoBoard = mode === "sandbox"; }
+  let g = null; try { g = SAVE_SLOT[mode] && readSaved(SAVE_SLOT[mode]); } catch { /* damaged save: starts from zero */ }
+  saved = {}; done = new Set(); level = 0;
+  if (mode === "campaign") { saved = g?.factories ?? {}; done = new Set(g?.done); level = Math.max(0, LEVELS.findIndex((n) => n.id === g?.level)); g = saved[LEVELS[level].id]; }
+  openFactory(g);
+}
+function openFactory(g) {
+  try { unpack(g); } catch { unpack(mode === "campaign" ? startOf(level) : blank()); }
   const added = addInfoBoard(); route(); undoStack = []; redoStack = []; snapshot = takeSnapshot(); if (added) saveGame();
 }
 
@@ -332,7 +313,9 @@ function startRun(rescue) {
   }
   if (!isConnected("entrance", "out")) return notify("Conecta la Entrada a una máquina: arrastra desde su flecha naranja.");
   if (beltOf("entrance", "out").to === "truck") return notify("Los mensajes irían directo al Camión. Coloca una máquina en el medio.");
+  if (n.max && machines.length - 2 > n.max) return notify(tr("Este nivel permite {} máquinas y tienes {}. Quita las que sobran.", n.max, machines.length - 2));
   if (!rescue && (!n.free || !$("message").value.trim())) startDay();
+  if (!n.free) trash = []; // in a level, the Trash bin shows this batch
   select(null); tool = connecting = null; paused = false; $("result").hidden = true;
   bubbles = {}; for (const m of machines) m.inside = null;
   for (const c of belts) c.carrying = [];
@@ -357,7 +340,7 @@ function floatText(f) {
 }
 function finish(m, x, y, error) {
   if (error) m.error = error;
-  m.finished = true; if (!run?.demo) setTimeout(() => playSound(m.problem ? "bad" : "good")); m.problem = tr(problem(m, current()));
+  m.finished = true; if (!run?.demo) setTimeout(() => playSound(m.problem ? "bad" : "good")); m.problem = tr(problem(m, current(), run?.all));
   if (run?.demo) return;
   recordReply(m);
   if (m.problem || !m.state.discarded) floatText({ x, y, text: m.problem ? "✗ " + (m.problem.length > 44 ? tr("Error") : m.problem) : current().free ? "Entregado" : "✓ Resuelto", color: m.problem ? "#ff9b87" : "#a5ec86", t: 0 });
@@ -368,7 +351,7 @@ function advance(dt) {
   const first = beltOf("entrance", "out");
   if (c.waiting.length && c.clock > 1.5 && !(first.carrying.at(-1)?.d < GAP)) {
     const m = c.waiting.shift(); c.all.push(m); m.d = 0; first.carrying.push(m); c.clock = 0; if (!c.demo) bubbles.entrance = { title: caption(m), text: m.text, t: 0 };
-    if (c.demo) m.results = script(m); else listen(m, "/api/send", { ...c.blueprint, ...m.state, day, business: business(), business_included: !current().free, simulated: isSimulated(), language: settings.language }, c.control.signal);
+    if (c.demo) m.results = script(m); else listen(m, "/api/send", { ...c.blueprint, ...m.state, day, business: business(), business_included: !current().free && !current().board, simulated: isSimulated(), language: settings.language }, c.control.signal);
   }
   for (const ci of belts) {
     ci.carrying.forEach((m, i) => { m.d = Math.min(i ? ci.carrying[i - 1].d - GAP : ci.track.len, m.d + SPEED * dt); });
@@ -386,8 +369,7 @@ function advance(dt) {
       const cx = (q.x + 1.5) * T, cy = q.y * T - 8;
       if (m.results[0]?.machine === q.id && m.t >= TYPES[q.type].min) {
         const { changes } = m.results.shift(), { output, tokens, ...fields } = changes;
-        if (fields.refunded && m.state.reply) m.earlyReply = true;
-        Object.assign(m.state, fields); m.tokens += tokens ?? 0; m.output = output; m.processed = true;
+        record(m, q.type, fields); m.tokens += tokens ?? 0; m.output = output; m.processed = true;
         const b = FINDING[q.kind ?? "orders"], t = { sorter: OUTPUT[fields.type], finder: fields[b.field] ? b.short(fields[b.field]) : b.none, cashier: fields.refunded ? tr("Devolución: {}", money(m.state.order.price)) : fields.already_refunded ? tr("Ya devuelto en {}", fields.already_refunded) : "Sin pedido, no paga", filter: fields.repeated ? tr(fields.repeated.copy ? "Copia de {}" : "Igual a {}", fields.repeated.ticket) : "nuevo", person: fields.approved ? "Aprobado" : "Rechazado", writer: "Respuesta escrita", trash_bin: "A la papelera", limiter: fields.over_limit ? "excedido" : "pasa", info_board: "Información agregada" }[q.type];
         if (fields.refunded && !c.demo) refunds.unshift({ ...m.state.order, ticket: m.state.ticket, customer: m.customer });
         if (!run.demo) { floatText({ x: cx, y: cy, text: t, color: "#f3e9d8", t: 0 }); playSound(fields.refunded ? "cashier" : "machine"); refresh(); }
@@ -403,7 +385,7 @@ function advance(dt) {
   if (c.all.length === c.total && c.all.every((m) => m.finished) && (c.end += dt) > 1.1) closeRun();
 }
 function closeRun() {
-  const all = run.all, bad = all.filter((m) => m.problem), n = current(); run = null;
+  const all = run.all, bad = all.filter((m) => m.problem), n = current(), overspent = !!n.ai && aiUses(all) > n.ai; run = null;
   const panel = $("result");
   if (mode === "tutorial") {
     lastCases = all; const complete = tutorial.ran(all); playSound(bad.length ? "bad" : complete ? "win" : "good"); if (complete) showGraduation(); return refresh();
@@ -414,15 +396,18 @@ function closeRun() {
       h("p", { textContent: tr("Devoluciones hechas: {}.", all.filter((x) => x.state.refunded).length) + (copies ? ` ${tr("Repetidos detectados: {}.", copies)}` : "") + (stopped ? ` ${tr("Superaron el límite: {}.", stopped)}` : "") + (unsure ? ` ${tr("Pendientes de responder: {}.", unsure)}` : "") }), chats([...unanswered, ...all.filter((x) => !unanswered.includes(x))]), button("Continuar", () => (panel.hidden = true)));
     else panel.replaceChildren(h("h2", { textContent: m.problem ? "El mensaje se detuvo" : discardedCount ? "El mensaje quedó en la papelera" : "Respuesta al cliente" }), chats(all), button("Continuar", () => (panel.hidden = true)));
   } else if (bad.length) {
-    panel.replaceChildren(h("h2", { textContent: tr("{} de {} con errores", bad.length, all.length) }), chats(bad), button("Corregir la fábrica", () => (panel.hidden = true)));
+    panel.replaceChildren(h("h2", { textContent: tr("{} de {} con errores", bad.length, all.length) }), chats(bad), clue(n), button("Corregir la fábrica", () => (panel.hidden = true)));
+  } else if (overspent) {
+    panel.replaceChildren(h("h2", { textContent: "Todos tienen respuesta, pero gastaste de más" }), h("p", { textContent: tr("Usaste la IA {} veces. El máximo es {}.", aiUses(all), n.ai) }), clue(n), button("Corregir la fábrica", () => (panel.hidden = true)));
   } else {
-    passed = Math.max(passed, level + 1);
-    panel.replaceChildren(h("h2", { textContent: "¡Nivel completado!" }), h("p", { textContent: n.achievement }), h("details", {}, h("summary", { textContent: "Ver respuestas" }), chats(all)), button(level === 2 ? "Ir al modo libre" : "Siguiente nivel", () => goTo(level + 1)));
+    done.add(n.id);
+    panel.replaceChildren(h("h2", { textContent: "¡Nivel completado!" }), h("p", { textContent: n.achievement }), h("details", {}, h("summary", { textContent: "Ver respuestas" }), chats(all)), button(LEVELS[level + 1].free ? "Ir al modo libre" : "Siguiente nivel", () => goTo(level + 1), "yes"));
     saveGame();
   }
-  playSound(bad.length ? "bad" : "win"); lastCases = all; panel.hidden = false; panel.querySelector("button").focus(); refresh();
+  playSound(bad.length || overspent ? "bad" : "win"); lastCases = all; panel.hidden = false; panel.querySelector("button").focus(); refresh();
 }
 let lastCases = [];
+const clue = (n) => n.hint && h("details", {}, h("summary", { textContent: "Pista" }), h("p", { textContent: n.hint }));
 
 /* ---------- Tutorial ---------- */
 // What the tutorial sees and does in the game. Its steps are in tutorial.js.
@@ -434,10 +419,10 @@ const tutorial = createTutorial({
   nextLabel: () => (isFirstGame() ? "Ir al nivel 2" : "Ir a los niveles"), leave: leaveTutorial,
 });
 // Nobody has built anything in the levels yet. A damaged save doesn't count: it isn't ours to overwrite.
-function isFirstGame() { try { const g = readSaved("factory"); return !g || (!g.passed && g.machines.length <= 2); } catch { return false; } }
+function isFirstGame() { try { const g = readSaved("factory"); return !g || (!g.done.length && Object.values(g.factories).every((f) => f.machines.length <= 2)); } catch { return false; } }
 // What was built is what level 1 asks for, so whoever is starting continues from there, with their factory.
 function leaveTutorial() {
-  if (isFirstGame()) writeSaved("factory", { machines: machines.map(({ id, type, x, y }) => ({ id, type, x, y })), belts: belts.map(plain), number, level: 1, passed: 1, trash: [], hasInfoBoard: false });
+  if (isFirstGame()) writeSaved("factory", { level: LEVELS[1].id, done: [LEVELS[0].id], factories: { [LEVELS[0].id]: pack(), [LEVELS[1].id]: pack() } });
   withAI = false; enter("campaign");
 }
 function showGraduation() {
@@ -525,13 +510,13 @@ function paintKinds(m) {
 function paintQuota(m) {
   const v = $("v-quota"); v.hidden = m.type !== "limiter"; if (v.hidden) return;
   v.replaceChildren(h("h4", { textContent: "Mensajes por persona, por día" }),
-    h("div", { className: "quotas", role: "group", ariaLabel: tr("Mensajes por persona, por día") }, ...[1, 3, 5, 10].map((n) => h("button", { type: "button", textContent: String(n), ariaPressed: String(quotaOf(m) === n), disabled: !!run, onclick: () => { m.quota = n; commit(); refreshWindow(); v.querySelector("[aria-pressed=true]").focus(); } }))),
+    h("div", { className: "quotas", role: "group", ariaLabel: tr("Mensajes por persona, por día") }, ...[1, 2, 3, 5, 10].map((n) => h("button", { type: "button", textContent: String(n), ariaPressed: String(quotaOf(m) === n), disabled: !!run, onclick: () => { m.quota = n; commit(); refreshWindow(); v.querySelector("[aria-pressed=true]").focus(); } }))),
     h("p", { className: "soft", textContent: "Los mensajes que escribes son del mismo día. Cada tanda al azar empieza un día nuevo." }),
     h("div", { className: "row" }, h("button", { type: "button", textContent: "Empezar otro día", disabled: !!run, onclick: () => { startDay(); playSound("click"); refreshWindow(); v.querySelector("[aria-pressed=true]").focus(); } })));
 }
 // The Info board: this is where you write what gets added to each message. In the levels that don't have it, it is edited on the Writer.
 function paintBusiness(m) {
-  const v = $("v-business"); v.hidden = m.type !== "info_board" && !(m.type === "writer" && !current().free); if (v.hidden) return;
+  const v = $("v-business"); v.hidden = m.type !== "info_board" && !(m.type === "writer" && !current().free && !current().board); if (v.hidden) return;
   v.replaceChildren(h("h4", { textContent: "Información del negocio" }),
     h("textarea", { value: business(), maxLength: 1500, rows: 5, ariaLabel: tr("Información del negocio"), disabled: !!run, onchange: (e) => { const t = e.target.value.trim(); settings.business = t === tr(BUSINESS) ? "" : t; e.target.value = business(); saveSettings(); } }),
     h("p", { className: "soft", textContent: isSimulated() ? "Horarios, envíos, pagos, productos, quiénes son. La IA simulada solo entiende horario, envíos, pagos y mochilas." : "Horarios, envíos, pagos, productos, quiénes son. Si falta un dato, la consulta queda pendiente para el equipo." }));
@@ -621,7 +606,30 @@ function paintAccounts() {
   if (s.lang === settings.language) return; s.lang = settings.language; // rebuilding it for no reason would close it while choosing
   s.replaceChildren(...ACCOUNTS.map(([c, p]) => h("option", { value: c, textContent: !c ? tr("Sin cuenta") : p ? tr("{}, pedido {}", c, p) : c }))); s.value = before;
 }
-function goTo(n) { stopRun(); level = n; lastCases = []; $("result").hidden = true; tool = null; if (!hasInfoBoard && current().free) { addInfoBoard(); commit(); } saveGame(); refresh(); }
+function goTo(i) {
+  stopRun(); saveGame(); const here = pack(); noticeUntil = 0; level = i; lastCases = []; $("result").hidden = true; tool = null;
+  // Free mode starts from the factory you come from; the levels, from what each one says.
+  openFactory(saved[LEVELS[i].id] ?? (LEVELS[i].free ? { ...structuredClone(here), trash: [] } : startOf(i))); saveGame(); center(); refresh();
+}
+// A level opens when the previous one is completed. Free mode, after the first three: that is how it has always been.
+const isOpen = (i) => i === 0 || done.has(LEVELS[i].id) || (LEVELS[i].free ? done.size >= 3 : done.has(LEVELS[i - 1].id));
+const levelName = (i) => (LEVELS[i].free ? tr("Modo libre") : tr("Nivel {}", i + 1));
+function restartLevel() {
+  const g = startOf(level); number = Math.max(number, g.number); ({ machines, belts } = g); lastCases = []; $("result").hidden = true; select(null); commit(); center(); notify("Nivel reiniciado. Con Ctrl Z recuperas lo que tenías.");
+}
+function paintLevels() {
+  const groups = []; LEVELS.forEach((n, i) => { if (n.chapter) groups.push([n.chapter, []]); groups.at(-1)[1].push(i); });
+  $("level-count").textContent = tr("{} de {} completados", done.size, LEVELS.length - 1);
+  $("level-list").replaceChildren(...groups.map(([title, is]) => h("section", {}, h("h3", { textContent: title }), h("div", { className: "cards" }, ...is.map((i) => {
+    const n = LEVELS[i], open = isOpen(i), state = done.has(n.id) ? "Completado" : open ? "" : "Bloqueado";
+    const b = h("button", { type: "button", disabled: !open, className: state === "Completado" ? "done" : "", onclick: () => { $("level-window").close(); if (i !== level) goTo(i); } }, h("b", { textContent: n.free ? "∞" : String(i + 1) }), h("span", { textContent: n.title }));
+    b.setAttribute("aria-label", [levelName(i), n.free ? "" : tr(n.title), state && tr(state)].filter(Boolean).join(", ")); if (i === level) b.setAttribute("aria-current", "step"); return b;
+  })))));
+  $("restart-level").hidden = !!current().free;
+}
+$("levels").onclick = () => { paintLevels(); $("level-window").showModal(); $("level-list").querySelector("[aria-current]").focus(); };
+$("restart-level").onclick = () => { $("level-window").close(); stopRun(); restartLevel(); };
+$("close-levels").onclick = () => $("level-window").close();
 
 function paintTime() {
   for (const b of $("time").children) { const v = Number(b.dataset.v); b.setAttribute("aria-pressed", v ? !paused && v === speed : paused); if (!v) b.disabled = !run; }
@@ -630,8 +638,7 @@ function paintTime() {
 function refresh() {
   paintTime(); if (mode === "menu" || isSimulated()) $("ai-notice").hidden = true;
   const n = current();
-  $("levels").replaceChildren(...LEVELS.map((x, i) => { const b = h("button", { type: "button", textContent: x.free ? "∞" : i + 1, disabled: i > passed, onclick: () => goTo(i) }); b.setAttribute("aria-label", x.free ? tr("Modo libre") : tr("Nivel {}", i + 1)); if (i === level) b.setAttribute("aria-current", "step"); return b; }));
-  $("goal").textContent = tr(hint());
+  $("levels").firstChild.textContent = levelName(level); $("goal").textContent = tr(hint());
   const all = run?.all ?? lastCases, finishedCases = all.filter((m) => m.finished);
   const learning = mode === "tutorial"; if (learning) tutorial.paint();
   $("levels").hidden = !!n.random || learning; $("ai-mode").hidden = $("how-many").hidden = !n.random; $("cost").parentElement.hidden = (!!n.random && isSimulated()) || learning;
@@ -642,6 +649,9 @@ function refresh() {
   const tokens = all.length ? Math.round(all.reduce((s, m) => s + m.tokens, 0) / all.length) : 0;
   $("cost").textContent = isSimulated() ? tr("Simulada") : tokens.toLocaleString(numberLocale());
   $("cost").nextElementSibling.textContent = tr(isSimulated() ? "IA sin costo" : "tokens de IA por cliente");
+  if (n.max) { $("cost").textContent = `${machines.length - 2}/${n.max}`; $("cost").nextElementSibling.textContent = tr("máquinas"); }
+  if (n.ai) { $("cost").textContent = `${aiUses(all)}/${n.ai}`; $("cost").nextElementSibling.textContent = tr("usos de IA"); }
+  $("cost").classList.toggle("over", (!!n.max && machines.length - 2 > n.max) || (!!n.ai && aiUses(all) > n.ai));
   $("in-hand").hidden = !tool; $("in-hand").firstChild.textContent = tool ? tr("{} en la mano", name(tool)) : "";
   for (const b of $("bar").children) { const available = n.machines.includes(b.dataset.type); b.classList.toggle("empty", !available); b.disabled = !!run || !available; b.setAttribute("aria-pressed", available && tool === b.dataset.type); }
   $("own").hidden = !n.free; paintAccounts();
@@ -941,8 +951,10 @@ const demoCases = () => [0, 1, 0, 1, 1, 0].map((r) => ({ claim: r, text: "", sta
 const script = (m) => [["sorter", { type: m.claim ? "claim" : "question", output: m.claim ? "claim" : "question" }], ...(m.claim ? [["finder", { order: { product: "", price: 0 }, output: "out" }], ["cashier", { refunded: true, output: "out" }]] : []), ["writer", { reply: "ok", output: "out" }]].map(([machine, changes]) => ({ machine, changes }));
 
 function paintMenu() {
-  let p = 0; try { p = readSaved("factory")?.passed ?? 0; } catch { /* damaged save: starts from zero */ }
-  $("play").lastChild.textContent = p >= 3 ? tr("3 niveles completados. Usa IA real.") : p ? tr("Continuar en el nivel {}. Usa IA real.", p + 1) : tr("Tres niveles para aprender jugando. Usa IA real.");
+  let g = null; try { g = readSaved("factory"); } catch { /* damaged save: starts from zero */ }
+  const total = LEVELS.length - 1, i = LEVELS.findIndex((n) => n.id === g?.level);
+  const text = !g?.done.length || i < 0 ? tr("{} niveles para aprender jugando.", total) : g.done.length >= total ? tr("Los {} niveles completados.", total) : LEVELS[i].free ? tr("Continuar en el modo libre.") : tr("Continuar en el nivel {}.", i + 1);
+  $("play").lastChild.textContent = `${text} ${tr("Usa IA real.")}`; $("play-demo").lastChild.textContent = text;
 }
 function goToMenu() {
   stopRun(); mode = "menu"; tutorial.end(); document.body.classList.add("in-menu"); $("result").hidden = $("code").hidden = true; $("show-code").setAttribute("aria-pressed", false);
@@ -1002,7 +1014,7 @@ $("go-menu").onclick = goToMenu;
 for (const b of document.querySelectorAll(".open-encyclopedia")) b.onclick = () => openEncyclopedia();
 setupEncyclopedia((type) => {
   const from = LEVELS.findIndex((n) => n.machines.includes(type));
-  return { appears: from >= 0 && (LEVELS[from].free ? tr("Modo libre") : tr("Nivel {}", from + 1)), place: mode !== "menu" && !run && current().machines.includes(type) && (() => take(type)), locked: mode !== "menu" && from >= 0 && !current().machines.includes(type), inMenu: mode === "menu" };
+  return { absent: from <= level, appears: from >= 0 && tr("Nivel {}", from + 1), place: mode !== "menu" && !run && current().machines.includes(type) && (() => take(type)), locked: mode !== "menu" && from >= 0 && !current().machines.includes(type), inMenu: mode === "menu" };
 });
 makeDraggable(document.querySelectorAll(".panel, dialog"));
 for (const d of [$("window"), $("encyclopedia")]) { d.onclick = (e) => { if (e.target === d || e.target.closest(".close")) d.close(); }; }
