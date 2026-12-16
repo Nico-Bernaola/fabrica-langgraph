@@ -1,11 +1,11 @@
-// Los textos se escriben en español en el código; acá está su versión en inglés.
-// tr("Nivel {}", 2) busca el texto y reemplaza cada {}. Lo que no está queda en español.
+// The texts are written in Spanish in the code; their English version is here.
+// tr("Nivel {}", 2) looks the text up and replaces each {}. Whatever is missing stays in Spanish.
 const EN = {
-  // Máquinas y salidas
+  // Machines and outputs
   "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Papelera": "Trash bin", "Información": "Info board", "Límite": "Limiter", "Cinta": "Belt", "Mensaje": "Message",
   "consulta": "question", "reclamo": "claim", "basura": "junk", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated", "pasa": "pass", "excedido": "over limit",
 
-  // Mensajes de clientes
+  // Customer messages
   "¿A qué hora abren los sábados?": "What time do you open on Saturdays?",
   "¿Hacen envíos a Rosario?": "Do you ship to Boston?",
   "¿Puedo pagar con tarjeta?": "Can I pay by card?",
@@ -20,7 +20,7 @@ const EN = {
   "Quiero el dinero del pedido 1077. Lo usé un año y ya me aburrió.": "I want my money back for order 1077. I used it for a year and got bored.",
   "Devuélvanme el dinero, pero no recuerdo el número de pedido.": "Give me my money back, but I can't remember the order number.",
 
-  // Niveles
+  // Levels
   "Tu primera fábrica ya responde sola. Entra un mensaje, una IA lo contesta y sale.": "Your first factory answers on its own. A message comes in, an AI replies, and out it goes.",
   "Ahora también llegan reclamos y hay que devolver el dinero. Sepáralos, busca el pedido y envíalo a la Caja.": "Now claims are coming in too, and a reply isn't enough: the money has to go back. Sort them out, find the order and run it through the Cashier.",
   "La IA elige el camino, pero el dinero lo mueve una máquina común. Así, la IA no puede inventar una devolución.": "The AI picks the route, but an ordinary machine moves the money. That way the AI can't make up a refund.",
@@ -30,7 +30,7 @@ const EN = {
   "Sandbox: construye lo que quieras con IA simulada, sin costo. Selecciona la Entrada o el Camión para leer los mensajes.": "Sandbox: build whatever you like. The AI is simulated and costs nothing. Click the Entrance or the Truck to read what comes in and what goes out.",
   "Nivel {}": "Level {}", "Modo libre": "Free mode",
 
-  // Qué salió mal
+  // What went wrong
   "Devolviste dinero a alguien que solo preguntaba": "You refunded someone who was only asking",
   "Una persona revisó una simple consulta": "You bothered a person with a simple question",
   "El cliente no recibió respuesta": "Left without a reply",
@@ -45,7 +45,7 @@ const EN = {
   "El cliente no supo cómo terminó su reclamo": "Nobody told them how their claim ended",
   "{}: la salida «{}» no tiene cinta": "{}: the “{}” output has no belt", "{}: la salida no tiene cinta": "{}: the output has no belt",
 
-  // Mientras anda
+  // While running
   "La fábrica no aceptó el mensaje": "The factory didn't accept the message",
   "Se perdió la conexión con el servidor. Comprueba que siga abierto en la terminal": "Lost connection to the server. Check that it's still running in the terminal",
   "Conecta la Entrada a una máquina: arrastra desde su flecha naranja.": "First connect the Entrance to a machine: drag from its orange arrow.",
@@ -64,7 +64,7 @@ const EN = {
   "Detén la fábrica para quitar objetos.": "Stop the factory to remove things.", "La Entrada y el Camión no se pueden quitar.": "The Entrance and the Truck can't be removed.",
   "No hay espacio. Deja una casilla libre alrededor de cada máquina.": "It doesn't fit there. Leave one free tile around each machine.",
 
-  // Información del negocio
+  // Business information
   "Abrimos de lunes a sábado, de 9 a 20.\nEnviamos a todo el país. Tarda de 3 a 5 días.\nPuedes pagar con tarjeta o transferencia.\nTenemos mochilas negras y azules.": "We are open Monday to Saturday, 9 am to 8 pm.\nWe ship nationwide. It takes 3 to 5 days.\nYou can pay by card or bank transfer.\nWe have black and blue backpacks.",
   "Información del negocio": "Business info", "La IA la recibió": "The AI got it", "La IA no la recibió": "The AI didn't get it", "La lleva el mensaje": "The message carries it", "Información agregada": "Info added",
   "Pendiente: falta un dato para contestar": "Pending: some info is missing to answer", "Pendiente: el mensaje no pasó por una máquina Información": "Pending: the message did not go through an Info board", "Pendiente: ningún Buscador consultó ese pedido": "Pending: no Finder looked up that order", "Ningún Buscador consultó ese pedido": "No Finder looked up that order", "Pendiente": "Pending", "El equipo debe responderle": "The team has to reply", "Pendientes de responder: {}.": "Waiting for a reply: {}.", "Horarios, envíos, pagos, productos, quiénes son. La IA simulada solo entiende horario, envíos, pagos y mochilas.": "Hours, shipping, payments, products, who you are. The simulated AI only understands hours, shipping, payments and backpacks.", "Horarios, envíos, pagos, productos, quiénes son. Si falta un dato, la consulta queda pendiente para el equipo.": "Hours, shipping, payments, products, who you are. If something is missing, the question is left pending for the team.",
@@ -72,32 +72,32 @@ const EN = {
   "Le agrega al mensaje lo que cualquiera puede saber de tu negocio.": "Adds to the message what anyone may know about your business.", "0,4 s": "0.4 s", "Colócala en cualquier punto antes del Redactor. Selecciónala para escribir el texto.": "Place it anywhere before the Writer. Click it to write the text.",
   "No responde: solo le da contexto al Redactor. Escribe únicamente datos públicos, porque pueden llegar al cliente. Lo que cambia seguido, como el stock, conviene consultarlo con un Buscador.": "It doesn't reply: it only gives the Writer context. Write public facts only, because they can reach the customer. Things that change often, like stock, are better looked up with a Finder.",
   "La página de preguntas frecuentes o el folleto de tu negocio.": "The FAQ page or the brochure of your business.", 'add_node("informacion", informacion)': 'add_node("info_board", info_board)',
-  // Ficha, tarjeta y decisión
+  // Ticket, card and decision
   "El cliente dice": "Customer says", "Tipo": "Type", "Pedido": "Order", "Revisión": "Review", "Dinero devuelto": "Money returned", "Respuesta": "Reply", "Sí": "Yes", "No": "No", "Todavía no tiene respuesta": "No reply yet",
   "{}, {}. Entrega: {}": "{}, {}. Delivery: {}", "Contenido del mensaje": "What this message carries", "De {} a {}.": "From {} to {}.", "Quitar cinta": "Remove belt", "Sale de {} y no llega a ninguna máquina. Arrastra su punta para continuarla.": "It leaves {} and reaches no machine. Drag its tip to continue it.", "La cinta no llega a ninguna máquina": "The belt doesn't reach any machine", "La cinta choca con otra y no llega. Busca otro camino o mueve una máquina.": "The belt bumps into another and can't get there. Try another path or move a machine.",
   "¿Aprobar la devolución?": "Do we give the money back?", "Sin datos del caso: ningún Buscador lo consultó antes.": "No data on this case: no Finder looked it up first.", "Aprobar": "Approve", "Rechazar": "Reject",
 
-  // Ventana de una máquina
+  // Machine window
   "Esperando respuestas": "Waiting for replies", "Enviando mensajes": "Sending messages", "No quedan mensajes": "No messages left", "Esperando mensajes": "Waiting for messages", "Listo: espera espacio en la cinta": "Done: waiting for room on the belt", "Esperando tu decisión": "Waiting for your decision", "Trabajando": "Working",
   "Sin cinta de entrada": "No belt reaches it", "Falta conectar: {}": "Not connected yet: {}", " y ": " and ", "Falta conectar la salida": "Its output isn't connected", "Lista para trabajar": "Ready to work",
   "sin cinta": "no belt", "Recibe de": "Gets from", "Envía a": "Sends to", "Salida «{}»": "“{}” output", "Procesando": "Inside now", "Clic para abrir": "Click to open it", "Clic para elegir qué busca": "Click to choose what it looks up", "Qué busca": "What it looks up",
   "Ver en la enciclopedia": "See in the encyclopedia", "Quitar máquina": "Remove machine", "Importante": "Watch out",
 
-  // Lo que entra y lo que sale
+  // What comes in and what goes out
   "Los clientes": "The customers", "En la fábrica": "Already in", "En espera": "Coming up", "Entregas": "What it delivered", "Respuesta recibida": "They got", "Respuesta escrita, sin entregar": "Reply written, but it never reached them", "(sin respuesta)": "(no reply)", "Ver respuestas": "See what each customer got",
   "Clientes ficticios. Escribe tu propio mensaje junto a la barra, o déjalo vacío para recibir mensajes al azar.": "They're made up. Write your own message below, next to the bar, or leave it empty and the game picks random ones already written.",
   "En este modo, tú eres el cliente: elige quién escribe y envía el mensaje junto a la barra.": "Here you are the customer: choose who is writing and send the message next to the bar.", "Clientes ficticios. En este nivel, los mensajes son siempre los mismos.": "They're made up, and in this level they're always the same.",
   "Sin entregas. Inicia la fábrica para ver las respuestas.": "Nothing yet. Start the factory and you'll read every reply here.", "IA simulada: las respuestas son fijas. Las más recientes aparecen primero.": "The AI is simulated: its replies are already written. Latest first.", "Las más recientes aparecen primero.": "Latest first.",
   "Selecciónala para leer los mensajes de los clientes.": "Click it to read what customers say and where they come from.", "Selecciónalo para leer todas las entregas.": "Click it to read everything it delivered.",
 
-  // Barra, medidores y controles
+  // Bar, meters and controls
   "Simulada": "Simulated", "IA sin costo": "AI, costs nothing", "tokens de IA por cliente": "AI tokens per customer", "resueltos": "solved",
   "Escribe un mensaje o déjalo vacío para mensajes al azar": "Write a message, or leave it empty for random customers", "Escribe un mensaje de cliente": "Write as if you were a customer",
   "{} en la mano": "{} in hand", "para soltar": "to drop", "Detener": "Stop", "Enviar": "Send", "Iniciar": "Start", "Código": "Code", "Tiempo": "Time", "Pausa": "Pause", "Velocidad normal": "Normal speed", "En pausa": "Paused", "Espacio": "Space", "Pausar o continuar": "Pause or resume", "Al azar": "Random", "Menú": "Menu", "Niveles": "Levels",
   "Detén la fábrica para usarla": "Stop the factory to use it", "Clic o tecla {} para tomarla": "Click or press {} to take it",
   "Fábrica. Construye con las máquinas de la barra.": "Factory. Build with the machines below.", "Decisión pendiente": "Pending decision", "Resultado": "Result", "Tu fábrica, en código": "Your factory, as code", "Barra rápida": "Quick bar", "Todas las máquinas (tecla E)": "All machines (E key)", "Mensaje del cliente": "Customer message",
 
-  // Menú
+  // Menu
   "Menú de inicio": "Main menu", "Construye con máquinas y cintas un asistente que atienda a los clientes.": "Use machines and belts to build an assistant that serves customers.",
   "Jugar": "Play", "3 niveles completados. Usa IA real.": "You finished all 3 levels. Uses real AI.", "Continuar en el nivel {}. Usa IA real.": "Continue at level {}. Uses real AI.", "Tres niveles para aprender jugando. Usa IA real.": "Three levels to learn by playing. Uses real AI.",
   "Jugar sin IA": "Play without AI", "Los mismos niveles con IA simulada. Sin clave y sin costo.": "The same levels with simulated AI. No key needed, costs nothing.",
@@ -105,7 +105,7 @@ const EN = {
   "Enciclopedia": "Encyclopedia", "Qué hace cada máquina y cómo se usa.": "What each machine does and how to use it.", "Ajustes": "Settings", "Sonido, pantalla y tu IA.": "Sound, display and your AI.", "Idioma": "Language",
   "Conecta tu IA. Al cerrar Ajustes, sigues donde estabas.": "Connect your AI. Close Settings and you pick up where you were.",
 
-  // Enciclopedia
+  // Encyclopedia
   "Máquinas": "Machines", "Objetos de la fábrica": "Things in the factory", "Cerrar": "Close", "Clic para tomarla. Con un número del": "Click to take it. Press a number from", "al": "to", "la asignas a esa casilla de la barra.": "to send it to that slot of the bar.",
   "Consulta, reclamo o basura": "Question, claim or junk", "Aprobado o no": "Approved or not", "Devolución": "Refund", "Usan IA": "Use AI", "Sin IA": "No AI", "Transporte": "Transport",
   "Sellos que puede llevar": "Stamps it can carry", "Lee": "Reads", "Agrega": "Adds", "Nada": "Nothing", "Nada: es el final": "Nothing: this is the end", "Usa IA": "Uses AI", "Sí (tanque celeste)": "Yes, you can tell by the light blue tank", "Tiempo": "Time", "Gasto": "Cost", "Aparece en": "Appears in",
@@ -156,7 +156,7 @@ const EN = {
   "El caso de un cliente. Cada máquina le agrega un sello con su resultado.": "One customer's case. Each machine stamps it with what it found out or did.", "Las máquinas no se comunican entre sí: solo conocen lo que lleva el mensaje.": "Machines don't talk to each other: they only know what's written on the message.", "Con la fábrica en marcha, selecciónalo para leer su contenido.": "While the factory is running, click it to read what it carries.",
   "El expediente de un caso, que pasa de un área a otra.": "A case file passed from hand to hand.", "class Ficha(TypedDict): …": "class Ticket(TypedDict): …",
 
-  // Ajustes
+  // Settings
   "Listo": "Done", "Volumen": "Volume", "Velocidad inicial": "Starting speed", "Tamaño de la interfaz": "Interface size", "Reducir movimiento": "Reduce motion", "Pantalla completa": "Full screen", "Controles": "Controls",
   "Ver todas las máquinas, o cerrar la ventana": "See all machines, or close the window", "a": "to", "Tomar una máquina de la barra": "Take a machine from the bar", "Soltar la máquina, o copiar la señalada": "Drop the one in hand, or copy the one you point at", "Clic": "Click", "Colocar una máquina, o abrir una existente": "Place a machine, or open one already there", "Mantener clic derecho": "Hold right click", "Quitar una máquina o una cinta": "Remove a machine or a belt", "Arrastrar": "Drag", "Mover una máquina, o tender una cinta desde su flecha o su punta": "Move a machine, or lay a belt from its arrow or its tip", "Deshacer / rehacer": "Undo / redo", "+ clic": "+ click", "Ver la ficha de una máquina": "See a machine's page",
   "Cancelar": "Cancel", "Tipo de IA": "Type of AI", "IA simulada": "Simulated AI", "IA real": "Real AI", "Costos y condiciones de la IA real": "Costs and terms of real AI", "Antes de usar IA real": "Before you use real AI", "Qué significa usar IA real": "What using real AI means",
@@ -180,7 +180,7 @@ const EN = {
   "Esta computadora no tiene un llavero cifrado, así que el juego no guarda claves.": "This computer has no encrypted keychain, so the game won't store keys.", "No hay conexión con el servidor del juego.": "No connection to the game server.", "El servidor no respondió bien": "The server didn't respond properly", "Conexión comprobada y guardada.": "It works, and it's saved.", "Clave guardada en el llavero y eliminada del archivo .env.": "Done: it's in the keychain and no longer in the .env file.", "Clave borrada de esta computadora.": "The key was deleted from this computer.",
   "¿Confirmar?": "Sure? Click again", "¿Confirmar? No se puede deshacer": "Sure? This can't be undone", "Progreso": "Progress", "Progreso borrado": "Progress deleted", "Borrar niveles y sandbox": "Delete levels and sandbox",
 
-  // Avisos del servidor (keys.py, machines.py y server.py)
+  // Server notices (keys.py, machines.py and server.py)
   "No hay ninguna IA conectada. Conéctala en Ajustes, desde el menú": "No AI connected yet. Do it in Settings, from the menu", "No hay ninguna clave en el archivo .env": "There's no key in the .env file",
   "La Entrada no está conectada a nada": "The Entrance isn't connected to anything", "No hay ninguna máquina entre la Entrada y el Camión": "There's no machine between the Entrance and the Truck", "Hay una cinta mal conectada": "A belt is connected wrong", "Ese caso ya no está en espera": "That case is no longer waiting",
   "Pedido rechazado: viene de otra página": "Request rejected: it comes from another page", "Los datos no son válidos": "The data isn't valid",
@@ -191,27 +191,24 @@ const EN = {
   "Dirección no válida. Debe empezar con https://": "That address won't work. It has to start with https://", "Falta el nombre del modelo": "The model name is missing", "Falta la clave de ese proveedor": "The key for that provider is missing", "Formato de clave no válido. Cópiala de nuevo, completa": "That doesn't look like a key. Copy it again, all of it", "La clave pertenece a otro proveedor. Revisa cuál elegiste. No se envió a ningún lugar": "That key belongs to another provider. Check which one you chose. It wasn't sent anywhere",
   "Esta computadora no tiene un llavero cifrado. No se guardó la clave": "This computer has no encrypted keychain, so it won't be saved", "El llavero no respondió. Comprueba que esté desbloqueado": "The keychain didn't respond. Check that it's unlocked",
 };
-// Los nombres que aparecen en el panel de código.
-const CODIGO = { informacion: "info_board", limite: "limiter", limitador: "rate_limiter", cliente: "customer", pasa: "pass", excedido: "over_limit", redactor: "writer", clasificador: "sorter", buscador: "finder", buscar_pedido: "find_order", buscar_stock: "find_stock", buscar_envio: "find_shipping", buscar_cliente: "find_customer", caja: "cashier", persona: "person", filtro: "filter", papelera: "trash_bin", basura: "junk", nuevo: "new", repetido: "repeated", fabrica: "factory", Ficha: "Ticket", "máquinas": "machines", cintas: "belts", salida_elegida: "chosen_output", consulta: "question", reclamo: "claim", si: "yes" };
 
-export const IDIOMAS = ["es", "en"];
-let idioma = "es";
-export const lugarNumeros = () => (idioma === "en" ? "en-US" : "es-AR");
-export function tr(texto, ...datos) {
-  const t = idioma === "en" && Object.hasOwn(EN, texto) ? EN[texto] : texto;
-  return datos.length ? t.replace(/\{\}/g, () => datos.shift()) : t;
+export const LANGUAGES = ["es", "en"];
+let language = "es";
+export const numberLocale = () => (language === "en" ? "en-US" : "es-AR");
+export function tr(text, ...args) {
+  const t = language === "en" && Object.hasOwn(EN, text) ? EN[text] : text;
+  return args.length ? t.replace(/\{\}/g, () => args.shift()) : t;
 }
-export const nombresEnCodigo = (codigo) => (idioma === "en" ? codigo.replace(/[\p{L}_]+/gu, (p) => (Object.hasOwn(CODIGO, p) ? CODIGO[p] : p)) : codigo);
 
-/* ---------- Textos fijos de la página ---------- */
-// Se anotan una vez, en español, y se reescriben en cada cambio de idioma.
-const fijos = [];
+/* ---------- Fixed texts of the page ---------- */
+// They are recorded once, in Spanish, and rewritten on every language change.
+const staticTexts = [];
 for (const e of document.querySelectorAll("title, body *")) {
-  for (const a of ["aria-label", "placeholder"]) if (Object.hasOwn(EN, e.getAttribute(a) ?? "")) { const original = e.getAttribute(a); fijos.push(() => e.setAttribute(a, tr(original))); }
-  const sola = e.childNodes.length === 1; // si el juego cambió este texto, el nodo ya es otro: se escribe en el elemento
+  for (const a of ["aria-label", "placeholder"]) if (Object.hasOwn(EN, e.getAttribute(a) ?? "")) { const original = e.getAttribute(a); staticTexts.push(() => e.setAttribute(a, tr(original))); }
+  const only = e.childNodes.length === 1; // if the game changed this text, the node is a different one: write it on the element
   for (const n of e.childNodes) {
     const original = n.nodeType === Node.TEXT_NODE && n.data.trim();
-    if (original && Object.hasOwn(EN, original)) { const [antes, despues] = n.data.split(original); fijos.push(() => ((sola ? e : n).textContent = antes + tr(original) + despues)); }
+    if (original && Object.hasOwn(EN, original)) { const [before, after] = n.data.split(original); staticTexts.push(() => ((only ? e : n).textContent = before + tr(original) + after)); }
   }
 }
-export function ponerIdioma(cual) { idioma = cual; document.documentElement.lang = cual; for (const f of fijos) f(); }
+export function setLanguage(id) { language = id; document.documentElement.lang = id; for (const f of staticTexts) f(); }

@@ -1,24 +1,24 @@
-// Efectos de sonido sintetizados: no hay archivos de audio.
-let ctx, volumen = .4;
-export const ponerVolumen = (v) => (volumen = v);
-function nota(tipo, f0, f1, dur, fuerza = 1, espera = 0) {
-  if (!volumen || document.hidden) return;
+// Synthesized sound effects: there are no audio files.
+let ctx, volume = .4;
+export const setVolume = (v) => (volume = v);
+function note(type, f0, f1, dur, strength = 1, delay = 0) {
+  if (!volume || document.hidden) return;
   ctx ??= new AudioContext(); if (ctx.state === "suspended") ctx.resume();
-  const t = ctx.currentTime + espera, o = ctx.createOscillator(), a = ctx.createGain();
-  o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  a.gain.setValueAtTime(volumen * .22 * fuerza, t); a.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  const t = ctx.currentTime + delay, o = ctx.createOscillator(), a = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  a.gain.setValueAtTime(volume * .22 * strength, t); a.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o.connect(a).connect(ctx.destination); o.start(t); o.stop(t + dur);
 }
-const SONIDOS = {
-  boton: () => nota("triangle", 420, 300, .06, .7),
-  poner: () => { nota("square", 130, 50, .14); nota("triangle", 300, 90, .08); },
-  unir: () => { nota("triangle", 260, 390, .09); nota("triangle", 390, 520, .1, 1, .07); },
-  quitar: () => nota("sawtooth", 220, 60, .16, .6),
-  maquina: () => nota("square", 190, 140, .05, .45),
-  caja: () => { nota("sine", 1320, 1300, .12, .8); nota("sine", 1760, 1740, .25, .8, .07); },
-  llamar: () => { nota("sine", 660, 655, .18); nota("sine", 880, 875, .28, 1, .16); },
-  mal: () => nota("sawtooth", 170, 80, .3, .7),
-  bien: () => nota("sine", 620, 930, .13, .8),
-  gane: () => [523, 659, 784, 1047].forEach((f, i) => nota("triangle", f, f * .99, .28, 1, i * .1)),
+const SOUNDS = {
+  click: () => note("triangle", 420, 300, .06, .7),
+  place: () => { note("square", 130, 50, .14); note("triangle", 300, 90, .08); },
+  join: () => { note("triangle", 260, 390, .09); note("triangle", 390, 520, .1, 1, .07); },
+  remove: () => note("sawtooth", 220, 60, .16, .6),
+  machine: () => note("square", 190, 140, .05, .45),
+  cashier: () => { note("sine", 1320, 1300, .12, .8); note("sine", 1760, 1740, .25, .8, .07); },
+  call: () => { note("sine", 660, 655, .18); note("sine", 880, 875, .28, 1, .16); },
+  bad: () => note("sawtooth", 170, 80, .3, .7),
+  good: () => note("sine", 620, 930, .13, .8),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => note("triangle", f, f * .99, .28, 1, i * .1)),
 };
-export const sonar = (n) => SONIDOS[n]?.();
+export const playSound = (n) => SOUNDS[n]?.();

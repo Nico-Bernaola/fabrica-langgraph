@@ -9,96 +9,96 @@
 </head>
 <body>
 <header>
-  <button id="ir-menu" type="button">Menú</button>
-  <nav id="niveles" aria-label="Niveles"></nav>
-  <p id="objetivo" role="status"></p>
-  <div id="tipo-ia" role="group" aria-label="Tipo de IA" hidden><button type="button" data-real="">IA simulada</button><button type="button" data-real="1">IA real</button></div>
-  <div class="medidor"><b id="entregados">0/0</b><span>resueltos</span></div>
-  <div class="medidor"><b id="costo">0</b><span>tokens de IA por cliente</span></div>
+  <button id="go-menu" type="button">Menú</button>
+  <nav id="levels" aria-label="Niveles"></nav>
+  <p id="goal" role="status"></p>
+  <div id="ai-mode" role="group" aria-label="Tipo de IA" hidden><button type="button" data-real="">IA simulada</button><button type="button" data-real="1">IA real</button></div>
+  <div class="meter"><b id="delivered">0/0</b><span>resueltos</span></div>
+  <div class="meter"><b id="cost">0</b><span>tokens de IA por cliente</span></div>
 </header>
 
-<main id="mundo">
-  <canvas id="fondo" aria-hidden="true"></canvas>
-  <canvas id="lienzo" aria-label="Fábrica. Construye con las máquinas de la barra."></canvas>
-  <div id="camara"><button type="button" id="acercar" aria-label="Acercar">+</button><button type="button" id="alejar" aria-label="Alejar">−</button><button type="button" id="centrar" aria-label="Centrar la fábrica (tecla C)"><i aria-hidden="true"></i></button></div>
-  <p id="en-pausa" role="status" hidden>En pausa</p>
-  <aside id="tarjeta" class="panel" hidden></aside>
+<main id="world">
+  <canvas id="background" aria-hidden="true"></canvas>
+  <canvas id="canvas" aria-label="Fábrica. Construye con las máquinas de la barra."></canvas>
+  <div id="camera"><button type="button" id="zoom-in" aria-label="Acercar">+</button><button type="button" id="zoom-out" aria-label="Alejar">−</button><button type="button" id="center" aria-label="Centrar la fábrica (tecla C)"><i aria-hidden="true"></i></button></div>
+  <p id="paused-badge" role="status" hidden>En pausa</p>
+  <aside id="card" class="panel" hidden></aside>
   <section id="decision" class="panel" role="dialog" aria-label="Decisión pendiente" hidden></section>
-  <section id="resultado" class="panel" role="dialog" aria-label="Resultado" hidden></section>
-  <section id="aviso-ia" class="panel" aria-labelledby="titulo-aviso-ia" hidden>
-    <div class="cabeza"><h2 id="titulo-aviso-ia">Estás usando IA real</h2><button type="button" class="cerrar" id="aviso-ia-cerrar" aria-label="Cerrar">✕</button></div>
+  <section id="result" class="panel" role="dialog" aria-label="Resultado" hidden></section>
+  <section id="ai-notice" class="panel" aria-labelledby="ai-notice-title" hidden>
+    <div class="head"><h2 id="ai-notice-title">Estás usando IA real</h2><button type="button" class="close" id="ai-notice-close" aria-label="Cerrar">✕</button></div>
     <p>Cada mensaje gasta tokens de tu cuenta.</p>
-    <label><input type="checkbox" id="aviso-ia-no"> No volver a mostrar este mensaje</label>
-    <div class="fila"><button type="button" id="aviso-ia-mas">¿Qué significa esto?</button><button type="button" id="aviso-ia-ok" class="si">OK</button></div>
+    <label><input type="checkbox" id="ai-notice-never"> No volver a mostrar este mensaje</label>
+    <div class="row"><button type="button" id="ai-notice-more">¿Qué significa esto?</button><button type="button" id="ai-notice-ok" class="yes">OK</button></div>
     <i aria-hidden="true"></i>
   </section>
-  <aside id="codigo" class="panel" hidden><h2>Tu fábrica, en código</h2><pre></pre></aside>
+  <aside id="code" class="panel" hidden><h2>Tu fábrica, en código</h2><pre></pre></aside>
 </main>
 
 <footer>
-  <p id="en-mano" role="status" hidden><span></span><small><kbd>Q</kbd> para soltar</small></p>
-  <div class="rapida"><div id="barra" role="toolbar" aria-label="Barra rápida"></div><button type="button" class="abrir-enciclopedia" aria-label="Todas las máquinas (tecla E)"><kbd>E</kbd><i aria-hidden="true"></i></button></div>
-  <form id="propio" hidden>
-    <select id="quien" aria-label="Quién escribe"></select>
-    <input id="mensaje" maxlength="400" autocomplete="off" aria-label="Mensaje del cliente">
-    <label id="cuantos">Al azar <select id="cantidad"><option>1</option><option selected>5</option><option>20</option></select></label>
+  <p id="in-hand" role="status" hidden><span></span><small><kbd>Q</kbd> para soltar</small></p>
+  <div class="quick"><div id="bar" role="toolbar" aria-label="Barra rápida"></div><button type="button" class="open-encyclopedia" aria-label="Todas las máquinas (tecla E)"><kbd>E</kbd><i aria-hidden="true"></i></button></div>
+  <form id="own" hidden>
+    <select id="who" aria-label="Quién escribe"></select>
+    <input id="message" maxlength="400" autocomplete="off" aria-label="Mensaje del cliente">
+    <label id="how-many">Al azar <select id="amount"><option>1</option><option selected>5</option><option>20</option></select></label>
   </form>
-  <div class="mandos">
-    <button id="ver-codigo" type="button" aria-pressed="false">Código</button>
-    <div id="tiempo" role="group" aria-label="Tiempo"><button type="button" data-v="0" aria-label="Pausa"><i class="pausa" aria-hidden="true"></i></button><button type="button" data-v="1" aria-label="Velocidad normal"><i class="play" aria-hidden="true"></i></button><button type="button" data-v="2">×2</button><button type="button" data-v="3">×3</button><button type="button" data-v="4">×4</button></div>
-    <button id="arrancar" type="button">Iniciar</button>
+  <div class="controls">
+    <button id="show-code" type="button" aria-pressed="false">Código</button>
+    <div id="time" role="group" aria-label="Tiempo"><button type="button" data-v="0" aria-label="Pausa"><i class="pause" aria-hidden="true"></i></button><button type="button" data-v="1" aria-label="Velocidad normal"><i class="play" aria-hidden="true"></i></button><button type="button" data-v="2">×2</button><button type="button" data-v="3">×3</button><button type="button" data-v="4">×4</button></div>
+    <button id="start" type="button">Iniciar</button>
   </div>
 </footer>
 
 <section id="menu" aria-label="Menú de inicio">
-  <span id="idiomas" role="group" aria-label="Idioma"><button type="button" data-idioma="es" lang="es" aria-label="Español"><i aria-hidden="true"></i>ES</button><button type="button" data-idioma="en" lang="en" aria-label="English"><i aria-hidden="true"></i>EN</button></span>
+  <span id="languages" role="group" aria-label="Idioma"><button type="button" data-language="es" lang="es" aria-label="Español"><i aria-hidden="true"></i>ES</button><button type="button" data-language="en" lang="en" aria-label="English"><i aria-hidden="true"></i>EN</button></span>
   <div>
     <h1>Fábrica</h1>
     <p>Construye con máquinas y cintas un asistente que atienda a los clientes.</p>
-    <button type="button" id="jugar"><b>Jugar</b><span></span></button>
-    <button type="button" id="jugar-sin-ia"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
+    <button type="button" id="play"><b>Jugar</b><span></span></button>
+    <button type="button" id="play-no-ai"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
     <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. Con IA simulada o la tuya.</span></button>
-    <button type="button" class="abrir-enciclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
-    <button type="button" id="abrir-ajustes"><b>Ajustes</b><span>Sonido, pantalla y tu IA.</span></button>
+    <button type="button" class="open-encyclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
+    <button type="button" id="open-settings"><b>Ajustes</b><span>Sonido, pantalla y tu IA.</span></button>
   </div>
 </section>
 
-<div id="cartel" role="tooltip" hidden></div>
+<div id="tooltip" role="tooltip" hidden></div>
 
-<dialog id="ventana" class="marco" aria-labelledby="v-nombre"><div>
-  <div class="cabeza"><h2 id="v-nombre"></h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
-  <div class="hueco"><p id="v-estado" class="estado" role="status"></p><canvas id="v-dibujo" width="880" height="300" aria-hidden="true"></canvas></div>
-  <div id="v-dentro" class="nota" hidden></div>
-  <p id="v-que"></p>
-  <div id="v-clases" class="nota" hidden><h4>Qué busca</h4><div role="group" aria-label="Qué busca"></div></div>
-  <div id="v-cupo" class="nota" hidden></div>
-  <div id="v-negocio" class="nota" hidden></div>
-  <div id="v-mensajes" class="nota" hidden></div>
-  <div id="v-receta"></div>
-  <dl id="v-cintas" class="tabla"></dl>
-  <div class="nota ojo"><h4>Importante</h4><p id="v-ojo"></p></div>
-  <div class="fila"><button type="button" id="v-mas">Ver en la enciclopedia</button><button type="button" id="v-quitar" class="no">Quitar máquina</button></div>
+<dialog id="window" class="frame" aria-labelledby="v-name"><div>
+  <div class="head"><h2 id="v-name"></h2><button type="button" class="close" aria-label="Cerrar">✕</button></div>
+  <div class="hollow"><p id="v-status" class="status" role="status"></p><canvas id="v-drawing" width="880" height="300" aria-hidden="true"></canvas></div>
+  <div id="v-inside" class="note" hidden></div>
+  <p id="v-about"></p>
+  <div id="v-kinds" class="note" hidden><h4>Qué busca</h4><div role="group" aria-label="Qué busca"></div></div>
+  <div id="v-quota" class="note" hidden></div>
+  <div id="v-business" class="note" hidden></div>
+  <div id="v-messages" class="note" hidden></div>
+  <div id="v-recipe"></div>
+  <dl id="v-belts" class="table"></dl>
+  <div class="note warning"><h4>Importante</h4><p id="v-warning"></p></div>
+  <div class="row"><button type="button" id="v-more">Ver en la enciclopedia</button><button type="button" id="v-remove" class="no">Quitar máquina</button></div>
 </div></dialog>
 
-<dialog id="enciclopedia" class="marco" aria-labelledby="enc-titulo"><div>
-  <div class="cabeza"><h2 id="enc-titulo">Enciclopedia</h2><button type="button" class="cerrar" aria-label="Cerrar">✕</button></div>
-  <div class="libro"><nav id="enc-lista" aria-label="Objetos de la fábrica"></nav><article id="enc-detalle" tabindex="-1"></article></div>
-  <p id="enc-ayuda" class="suave">Clic para tomarla. Con un número del <kbd>1</kbd> al <kbd>9</kbd> la asignas a esa casilla de la barra.</p>
+<dialog id="encyclopedia" class="frame" aria-labelledby="enc-title"><div>
+  <div class="head"><h2 id="enc-title">Enciclopedia</h2><button type="button" class="close" aria-label="Cerrar">✕</button></div>
+  <div class="book"><nav id="enc-list" aria-label="Objetos de la fábrica"></nav><article id="enc-detail" tabindex="-1"></article></div>
+  <p id="enc-help" class="soft">Clic para tomarla. Con un número del <kbd>1</kbd> al <kbd>9</kbd> la asignas a esa casilla de la barra.</p>
 </div></dialog>
 
-<dialog id="ajustes" aria-labelledby="titulo-ajustes">
-  <div class="cabeza"><h2 id="titulo-ajustes">Ajustes</h2><button type="button" id="cerrar-ajustes">Listo</button></div>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="head"><h2 id="settings-title">Ajustes</h2><button type="button" id="close-settings">Listo</button></div>
   <section>
-    <label class="linea">Idioma <select id="idioma"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></label>
-    <label class="linea">Volumen <input type="range" id="volumen" min="0" max="100" step="5"></label>
-    <label class="linea">Velocidad inicial <select id="velocidad-inicial"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></label>
-    <label class="linea">Tamaño de la interfaz <select id="tamano"><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="1">100 %</option><option value="1.18">120 %</option></select></label>
-    <label class="linea">Reducir movimiento <input type="checkbox" id="calma"></label>
-    <label class="linea">Pantalla completa <input type="checkbox" id="completa"></label>
+    <label class="line">Idioma <select id="language"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></label>
+    <label class="line">Volumen <input type="range" id="volume" min="0" max="100" step="5"></label>
+    <label class="line">Velocidad inicial <select id="initial-speed"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></label>
+    <label class="line">Tamaño de la interfaz <select id="size"><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="1">100 %</option><option value="1.18">120 %</option></select></label>
+    <label class="line">Reducir movimiento <input type="checkbox" id="calm"></label>
+    <label class="line">Pantalla completa <input type="checkbox" id="fullscreen"></label>
   </section>
   <section>
-    <details class="controles"><summary>Controles</summary>
-      <dl class="tabla">
+    <details class="key-help"><summary>Controles</summary>
+      <dl class="table">
         <div><dt><kbd>E</kbd></dt><dd>Ver todas las máquinas, o cerrar la ventana</dd></div>
         <div><dt><kbd>1</kbd> a <kbd>9</kbd></dt><dd>Tomar una máquina de la barra</dd></div>
         <div><dt><kbd>Q</kbd></dt><dd>Soltar la máquina, o copiar la señalada</dd></div>
@@ -114,30 +114,30 @@
       </dl>
     </details>
   </section>
-  <section id="seccion-clave">
+  <section id="key-section">
     <h3>Tu IA</h3>
-    <p id="clave-estado" role="status">Revisando…</p>
-    <div id="ia-entrar">
-      <button type="button" id="entrar-openrouter">Conectar con OpenRouter</button>
-      <p class="suave">Inicia sesión, sin copiar claves. Una sola cuenta da acceso a modelos de OpenAI, Anthropic, Google y otros. El uso se descuenta de su saldo.</p>
+    <p id="key-status" role="status">Revisando…</p>
+    <div id="ai-login">
+      <button type="button" id="openrouter-login">Conectar con OpenRouter</button>
+      <p class="soft">Inicia sesión, sin copiar claves. Una sola cuenta da acceso a modelos de OpenAI, Anthropic, Google y otros. El uso se descuenta de su saldo.</p>
       <h4>O con una clave propia</h4>
     </div>
-    <form id="clave-form">
-      <label class="linea">Proveedor <select id="ia-proveedor"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option><option value="openrouter">OpenRouter</option><option value="otro">Otro</option></select></label>
-      <div id="ia-otro" hidden>
-        <label class="campo">Dirección <input id="ia-url" type="url" placeholder="https://api.ejemplo.com/v1" autocomplete="off" spellcheck="false" maxlength="300"></label>
-        <p class="suave">Cualquier servicio compatible con OpenAI, o una IA local como Ollama.</p>
+    <form id="key-form">
+      <label class="line">Proveedor <select id="ai-provider"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="google">Google (Gemini)</option><option value="openrouter">OpenRouter</option><option value="other">Otro</option></select></label>
+      <div id="ai-other" hidden>
+        <label class="field">Dirección <input id="ai-url" type="url" placeholder="https://api.ejemplo.com/v1" autocomplete="off" spellcheck="false" maxlength="300"></label>
+        <p class="soft">Cualquier servicio compatible con OpenAI, o una IA local como Ollama.</p>
       </div>
-      <label class="campo">Clave <input type="password" id="clave-nueva" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="300"></label>
-      <p id="ia-donde" class="suave"><a id="ia-enlace" target="_blank" rel="noopener noreferrer">Conseguir una clave</a></p>
-      <label class="campo">Modelo <input id="ia-modelo" autocomplete="off" spellcheck="false" maxlength="120"></label>
-      <p id="ia-recomendado" class="suave">Si lo dejas vacío, se usa uno rápido y económico.</p>
-      <div class="fila"><button type="submit">Probar y guardar</button></div>
+      <label class="field">Clave <input type="password" id="new-key" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="300"></label>
+      <p id="ai-where" class="soft"><a id="ai-link" target="_blank" rel="noopener noreferrer">Conseguir una clave</a></p>
+      <label class="field">Modelo <input id="ai-model" autocomplete="off" spellcheck="false" maxlength="120"></label>
+      <p id="ai-recommended" class="soft">Si lo dejas vacío, se usa uno rápido y económico.</p>
+      <div class="row"><button type="submit">Probar y guardar</button></div>
     </form>
-    <div class="fila"><button type="button" id="clave-mover" hidden>Pasarla al llavero cifrado</button><button type="button" id="clave-borrar" hidden>Borrar la clave</button></div>
-    <p id="clave-aviso" role="alert" hidden></p>
-    <label class="linea">Avisar al entrar con IA real <input type="checkbox" id="avisar-ia"></label>
-    <div class="fila"><button type="button" id="ver-condiciones">Costos y condiciones de la IA real</button></div>
+    <div class="row"><button type="button" id="key-move" hidden>Pasarla al llavero cifrado</button><button type="button" id="key-delete" hidden>Borrar la clave</button></div>
+    <p id="key-notice" role="alert" hidden></p>
+    <label class="line">Avisar al entrar con IA real <input type="checkbox" id="warn-ai"></label>
+    <div class="row"><button type="button" id="show-terms">Costos y condiciones de la IA real</button></div>
     <details><summary>Seguridad de la clave</summary>
       <ul>
         <li>Se guarda cifrada en el llavero de tu sistema, no en el navegador ni en la carpeta del juego.</li>
@@ -149,20 +149,20 @@
   </section>
   <section>
     <h3>Progreso</h3>
-    <div class="fila"><button type="button" id="borrar-progreso">Borrar niveles y sandbox</button></div>
+    <div class="row"><button type="button" id="erase-progress">Borrar niveles y sandbox</button></div>
   </section>
 </dialog>
-<dialog id="condiciones" aria-labelledby="titulo-condiciones">
-  <h2 id="titulo-condiciones"></h2>
+<dialog id="terms" aria-labelledby="terms-title">
+  <h2 id="terms-title"></h2>
   <dl>
     <div><dt>Puede costar dinero</dt><dd>Cada mensaje gasta tokens de tu cuenta. Te cobra tu proveedor de IA, no el juego. Ponle un límite de gasto a tu cuenta.</dd></div>
     <div><dt>Los mensajes salen de tu computadora</dt><dd>Tu proveedor recibe lo que escribes y la información del negocio. No pongas datos personales ni contraseñas.</dd></div>
     <div><dt>La IA se equivoca</dt><dd>Puede inventar datos o clasificar mal. Esto es un juego: no lo uses para atender a clientes reales.</dd></div>
     <div><dt>Tu clave es solo tuya</dt><dd>Queda en esta computadora y solo viaja a tu proveedor. Quien hizo el juego nunca la recibe.</dd></div>
-    <div><dt>Condiciones</dt><dd>Usas tu propia cuenta y eres responsable de su uso, sus gastos y lo que hagas con las respuestas. El juego se ofrece tal como está, sin garantías. Hasta donde lo permita la ley, quien lo hizo no se hace responsable de gastos, pérdidas o daños por usarlo. <span id="condiciones-proveedor"></span></dd></div>
+    <div><dt>Condiciones</dt><dd>Usas tu propia cuenta y eres responsable de su uso, sus gastos y lo que hagas con las respuestas. El juego se ofrece tal como está, sin garantías. Hasta donde lo permita la ley, quien lo hizo no se hace responsable de gastos, pérdidas o daños por usarlo. <span id="terms-provider"></span></dd></div>
   </dl>
-  <p id="condiciones-estado" role="status"></p>
-  <div class="fila"><button type="button" id="condiciones-no">Cancelar</button><button type="button" id="condiciones-apagar" class="no">Desactivar IA real</button><button type="button" id="condiciones-si" class="si"></button></div>
+  <p id="terms-status" role="status"></p>
+  <div class="row"><button type="button" id="terms-no">Cancelar</button><button type="button" id="terms-turn-off" class="no">Desactivar IA real</button><button type="button" id="terms-yes" class="yes"></button></div>
 </dialog>
 <script type="module" src="/web/game.js"></script>
 </body>

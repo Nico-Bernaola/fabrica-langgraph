@@ -141,7 +141,7 @@ The keyring doesn't protect you from a malicious program already running as your
 
 ## Headroom (optional)
 
-If you have [Headroom](https://pypi.org/project/headroom-ai/) installed, AI calls go through it to spend fewer tokens. If not, the game talks to the provider directly. With Google and with a local AI it always talks directly. Turn it off with `USAR_HEADROOM=no` in `.env`.
+If you have [Headroom](https://pypi.org/project/headroom-ai/) installed, AI calls go through it to spend fewer tokens. If not, the game talks to the provider directly. With Google and with a local AI it always talks directly. Turn it off with `USE_HEADROOM=no` in `.env`.
 
 ## Limitations
 

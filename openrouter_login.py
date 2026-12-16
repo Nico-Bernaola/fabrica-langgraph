@@ -1,8 +1,8 @@
-"""Conectar la IA iniciando sesión en OpenRouter, sin copiar ninguna clave.
+"""Connecting the AI by signing in to OpenRouter, without copying any key.
 
-Es OAuth con PKCE (https://openrouter.ai/docs/guides/overview/auth/oauth):
-el navegador va a OpenRouter, la persona acepta y vuelve con un código de un solo
-uso. El código no sirve sin el `verificador`, que nunca sale de este programa.
+It is OAuth with PKCE (https://openrouter.ai/docs/guides/overview/auth/oauth):
+the browser goes to OpenRouter, the person accepts and comes back with a single-use
+code. The code is worthless without the `verifier`, which never leaves this program.
 """
 
 import base64
@@ -14,49 +14,49 @@ from urllib.parse import urlencode
 
 import httpx2
 
-AUTORIZAR = "https://openrouter.ai/auth"
-CANJEAR = "https://openrouter.ai/api/v1/auth/keys"
-VENCE = 600  # segundos; los códigos de OpenRouter duran lo mismo
-LIMITE = 5  # dólares: tope que se propone para la clave. La persona puede cambiarlo
+AUTHORIZE = "https://openrouter.ai/auth"
+EXCHANGE = "https://openrouter.ai/api/v1/auth/keys"
+EXPIRES = 600  # seconds; OpenRouter's codes last the same
+LIMIT = 5  # dollars: suggested cap for the key. The person can change it
 
 
-class Pedido(NamedTuple):
-    estado: str
-    verificador: str
-    hasta: float
+class Attempt(NamedTuple):
+    state: str
+    verifier: str
+    until: float
 
 
-_pedido: Pedido | None = None  # uno a la vez: empezar de nuevo anula el anterior
+_attempt: Attempt | None = None  # one at a time: starting again cancels the previous one
 
 
-def empezar(vuelta: str) -> str:
-    """Devuelve la dirección a la que tiene que ir el navegador."""
-    global _pedido
-    _pedido = Pedido(secrets.token_urlsafe(32), secrets.token_urlsafe(48), time.monotonic() + VENCE)
-    desafio = base64.urlsafe_b64encode(hashlib.sha256(_pedido.verificador.encode()).digest()).rstrip(b"=").decode()
-    return f"{AUTORIZAR}?" + urlencode({
-        "callback_url": vuelta,
-        "code_challenge": desafio,
+def begin(callback: str) -> str:
+    """Returns the address the browser has to go to."""
+    global _attempt
+    _attempt = Attempt(secrets.token_urlsafe(32), secrets.token_urlsafe(48), time.monotonic() + EXPIRES)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(_attempt.verifier.encode()).digest()).rstrip(b"=").decode()
+    return f"{AUTHORIZE}?" + urlencode({
+        "callback_url": callback,
+        "code_challenge": challenge,
         "code_challenge_method": "S256",
-        "state": _pedido.estado,
-        "key_label": "Fabrica",
-        "limit": LIMITE,
+        "state": _attempt.state,
+        "key_label": "Factory",
+        "limit": LIMIT,
     })
 
 
-def terminar(codigo: str, estado: str) -> str | None:
-    """Cambia el código por la clave. None si esta vuelta no la pidió el juego, o venció."""
-    global _pedido
-    pedido = _pedido
-    # Sin esto, otra página podría conectar el juego a una cuenta ajena.
-    if not pedido or not secrets.compare_digest(pedido.estado.encode(), estado.encode()):
+def finish(code: str, state: str) -> str | None:
+    """Exchanges the code for the key. None if the game didn't ask for this return, or it expired."""
+    global _attempt
+    attempt = _attempt
+    # Without this, another page could connect the game to someone else's account.
+    if not attempt or not secrets.compare_digest(attempt.state.encode(), state.encode()):
         return None
-    _pedido = None
-    if time.monotonic() > pedido.hasta:
+    _attempt = None
+    if time.monotonic() > attempt.until:
         return None
     r = httpx2.post(
-        CANJEAR,
-        json={"code": codigo, "code_verifier": pedido.verificador, "code_challenge_method": "S256"},
+        EXCHANGE,
+        json={"code": code, "code_verifier": attempt.verifier, "code_challenge_method": "S256"},
         timeout=20,
     )
     r.raise_for_status()

@@ -1,4 +1,4 @@
-"""Servidor local de la fábrica.  Correr con:  uv run python -m factory"""
+"""Local server of the factory.  Run it with:  uv run python -m factory"""
 
 import json
 import logging
@@ -22,49 +22,49 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-import keys
 import compressor
+import keys
 import openrouter_login
-from keys import Conexion, FaltaClave
-from factory.machines import CUPO, TIPOS, construir, olvidar
-from model import probar
-from providers import PROVEEDORES, duenio_de, es_local, url_valida
+from factory.machines import QUOTA, TYPES, build, forget
+from keys import Connection, MissingKey
+from model import try_out
+from providers import PROVIDERS, is_local, owner_of, valid_url
 
 WEB = Path(__file__).parent / "web"
-PUERTO = 8123
-LIMITE_PASOS = 12
-MAX_ESPERANDO = 200
-MAX_DIAS = 20
-registro = logging.getLogger("uvicorn.error")
-esperando: dict[str, object] = {}  # casos frenados hasta que una persona decida
-dias: dict[str, InMemoryStore] = {}  # lo que comparten los casos de un mismo «día» de la fábrica
-candado = threading.Lock()
+PORT = 8123
+MAX_STEPS = 12
+MAX_WAITING = 200
+MAX_DAYS = 20
+log = logging.getLogger("uvicorn.error")
+waiting: dict[str, object] = {}  # cases held until a person decides
+days: dict[str, InMemoryStore] = {}  # what the cases from the same factory "day" share
+lock = threading.Lock()
 
 
-def memoria_de(dia: str) -> InMemoryStore:
-    with candado:
-        memoria = dias.pop(dia, None)
-        dias[dia] = memoria if memoria is not None else InMemoryStore()  # al final: se olvida primero el menos usado
-        while len(dias) > MAX_DIAS:
-            dias.pop(next(iter(dias)))
-        return dias[dia]
+def memory_of(day: str) -> InMemoryStore:
+    with lock:
+        memory = days.pop(day, None)
+        days[day] = memory if memory is not None else InMemoryStore()  # at the end: the least used one is forgotten first
+        while len(days) > MAX_DAYS:
+            days.pop(next(iter(days)))
+        return days[day]
 
 
 @asynccontextmanager
-async def ciclo_de_vida(_):
+async def lifespan(_):
     try:
-        threading.Thread(target=compressor.conexion, args=(keys.leer().url,), daemon=True).start()
-    except FaltaClave:
+        threading.Thread(target=compressor.connection, args=(keys.read().url,), daemon=True).start()
+    except MissingKey:
         pass
     yield
-    compressor.cerrar()
+    compressor.close()
 
 
-app = FastAPI(title="Fábrica", lifespan=ciclo_de_vida, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Factory", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
-PROTECCIONES = {
-    # La página solo puede cargar archivos propios y hablar con este servidor.
+PROTECTIONS = {
+    # The page can only load its own files and talk to this server.
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
     "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -74,83 +74,83 @@ PROTECCIONES = {
 
 
 @app.middleware("http")
-async def proteger(pedido: Request, seguir):
-    # Otra página abierta en tu navegador no puede darle órdenes a la fábrica.
-    if pedido.method not in ("GET", "HEAD") and pedido.headers.get("origin") != f"http://{pedido.headers.get('host')}":
-        respuesta = JSONResponse({"detail": "Pedido rechazado: viene de otra página"}, 403)
+async def protect(request: Request, call_next):
+    # Another page open in your browser can't give orders to the factory.
+    if request.method not in ("GET", "HEAD") and request.headers.get("origin") != f"http://{request.headers.get('host')}":
+        response = JSONResponse({"detail": "Pedido rechazado: viene de otra página"}, 403)
     else:
-        respuesta = await seguir(pedido)
-    respuesta.headers.update(PROTECCIONES)
-    return respuesta
+        response = await call_next(request)
+    response.headers.update(PROTECTIONS)
+    return response
 
 
 @app.exception_handler(RequestValidationError)
-async def datos_invalidos(_, __):
-    # El mensaje original de FastAPI repite lo que se envió, y eso podría ser la clave.
+async def invalid_data(_, __):
+    # FastAPI's original message repeats what was sent, and that could be the key.
     return JSONResponse({"detail": "Los datos no son válidos"}, 422)
 
 
-Id = Field(pattern=r"^[a-z]+[0-9]{0,4}$")
+ID = r"^[a-z_]+[0-9]{0,4}$"
 
 
-class Maquina(BaseModel):
-    id: str = Id
-    tipo: Literal["clasificador", "buscador", "persona", "caja", "redactor", "filtro", "papelera", "limite", "informacion"]
-    clase: Literal["pedidos", "stock", "envios", "clientes"] = "pedidos"  # solo la usa el Buscador
-    cupo: int = Field(CUPO, ge=1, le=100)  # solo lo usa el Límite: mensajes por persona y por día
+class Machine(BaseModel):
+    id: str = Field(pattern=ID)
+    type: Literal["sorter", "finder", "person", "cashier", "writer", "filter", "trash_bin", "limiter", "info_board"]
+    kind: Literal["orders", "stock", "shipments", "customers"] = "orders"  # only the Finder uses it
+    quota: int = Field(QUOTA, ge=1, le=100)  # only the Limiter uses it: messages per person per day
 
 
-class Cinta(BaseModel):
-    desde: str = Id
-    puerto: str = Id
-    hasta: str = Id
+class Belt(BaseModel):
+    source: str = Field(alias="from", pattern=ID)
+    output: str = Field(pattern=ID)
+    target: str = Field(alias="to", pattern=ID)
 
 
-class Envio(BaseModel):
-    maquinas: list[Maquina] = Field(max_length=40)
-    cintas: list[Cinta] = Field(max_length=80)
-    dia: str = Field("", max_length=40)  # los casos del mismo día comparten memoria
+class Delivery(BaseModel):
+    machines: list[Machine] = Field(max_length=40)
+    belts: list[Belt] = Field(max_length=80)
+    day: str = Field("", max_length=40)  # cases from the same day share memory
     ticket: str = Field("", max_length=12)
-    cliente: str = Field("", max_length=60)  # imita la sesión iniciada. En un servicio real lo pone el servidor, no el navegador
-    mensaje: str = Field(min_length=1, max_length=400)
-    negocio: str = Field("", max_length=1500)
-    negocio_incluido: bool = False  # niveles sin la máquina Información: el mensaje ya entra con ella
-    rescatado: bool = False  # vuelve a entrar desde la Papelera
-    simulado: bool = False  # sandbox y niveles sin IA
-    idioma: Literal["es", "en"] = "es"
+    customer: str = Field("", max_length=60)  # imitates the signed-in session. In a real service the server sets it, not the browser
+    message: str = Field(min_length=1, max_length=400)
+    business: str = Field("", max_length=1500)
+    business_included: bool = False  # levels without the Info board machine: the message already comes in with it
+    rescued: bool = False  # comes in again from the Trash bin
+    simulated: bool = False  # sandbox and levels without AI
+    language: Literal["es", "en"] = "es"
 
 
 class Decision(BaseModel):
-    hilo: str
-    aprobado: bool
+    thread: str
+    approved: bool
 
 
-class ClaveNueva(BaseModel):
-    proveedor: Literal["openrouter", "openai", "anthropic", "google", "otro"]
-    url: str = Field("", max_length=300)  # solo con "otro"
-    modelo: str = Field("", max_length=120)  # vacío: el recomendado
-    clave: SecretStr = SecretStr("")  # no aparece en errores ni registros
+class NewKey(BaseModel):
+    provider: Literal["openrouter", "openai", "anthropic", "google", "other"]
+    url: str = Field("", max_length=300)  # only with "other"
+    model: str = Field("", max_length=120)  # empty: the recommended one
+    key: SecretStr = SecretStr("")  # it doesn't show in errors or logs
 
 
-def clave_rechazada(error: Exception) -> bool:
-    # Google no contesta 401 como los demás, sino un pedido inválido que habla de la clave.
+def key_rejected(error: Exception) -> bool:
+    # Google doesn't answer 401 like the others, but an invalid request that mentions the key.
     return isinstance(error, (openai.AuthenticationError, openai.PermissionDeniedError)) or (
         isinstance(error, openai.BadRequestError) and "api key" in error.response.text.lower()
     )
 
 
-def sin_saldo(error: Exception) -> bool:
+def no_credit(error: Exception) -> bool:
     return isinstance(error, openai.RateLimitError) or getattr(error, "status_code", None) == 402
 
 
-def explicar(error: Exception) -> str:
+def explain(error: Exception) -> str:
     if isinstance(error, GraphRecursionError):
         return "El mensaje entró en un ciclo y LangGraph lo detuvo"
-    if isinstance(error, FaltaClave):
+    if isinstance(error, MissingKey):
         return str(error)
-    if clave_rechazada(error):
+    if key_rejected(error):
         return "Tu proveedor de IA rechazó la clave. Revísala en Ajustes"
-    if sin_saldo(error):
+    if no_credit(error):
         return "Alcanzaste el límite de uso o de saldo de tu proveedor de IA"
     if isinstance(error, openai.APIConnectionError):
         return "Tu proveedor de IA no respondió"
@@ -159,173 +159,173 @@ def explicar(error: Exception) -> str:
     return "La máquina falló. El detalle está en la terminal"
 
 
-def correr(grafo, entrada, hilo: str):
-    """Una línea de JSON por cada máquina que termina."""
-    config = {"configurable": {"thread_id": hilo}, "recursion_limit": LIMITE_PASOS}
+def run(graph, entry, thread: str):
+    """One line of JSON per machine that finishes."""
+    config = {"configurable": {"thread_id": thread}, "recursion_limit": MAX_STEPS}
     try:
-        for paso in grafo.stream(entrada, config, stream_mode="updates"):
-            for maquina, cambios in paso.items():
-                if maquina == "__interrupt__":
-                    while len(esperando) >= MAX_ESPERANDO:
-                        esperando.pop(next(iter(esperando)))
-                    esperando[hilo] = grafo
-                    yield json.dumps({"tipo": "pausa", "hilo": hilo}) + "\n"
+        for step in graph.stream(entry, config, stream_mode="updates"):
+            for machine, changes in step.items():
+                if machine == "__interrupt__":
+                    while len(waiting) >= MAX_WAITING:
+                        waiting.pop(next(iter(waiting)))
+                    waiting[thread] = graph
+                    yield json.dumps({"type": "pause", "thread": thread}) + "\n"
                     return
-                yield json.dumps({"tipo": "sale", "maquina": maquina, "cambios": cambios}, ensure_ascii=False) + "\n"
-        yield json.dumps({"tipo": "fin"}) + "\n"
+                yield json.dumps({"type": "step", "machine": machine, "changes": changes}, ensure_ascii=False) + "\n"
+        yield json.dumps({"type": "end"}) + "\n"
     except Exception as error:
-        estado = grafo.get_state(config).values
-        if estado.get("ticket"):
-            olvidar(grafo.store, estado["ticket"])
-        # Los errores de clave no se registran enteros: pueden traer parte de ella.
-        if not (isinstance(error, (GraphRecursionError, FaltaClave)) or clave_rechazada(error)):
-            registro.error("Falló un mensaje: %s", type(error).__name__, exc_info=error)
-        yield json.dumps({"tipo": "error", "mensaje": explicar(error)}, ensure_ascii=False) + "\n"
+        state = graph.get_state(config).values
+        if state.get("ticket"):
+            forget(graph.store, state["ticket"])
+        # Key errors aren't logged in full: they may carry part of it.
+        if not (isinstance(error, (GraphRecursionError, MissingKey)) or key_rejected(error)):
+            log.error("A message failed: %s", type(error).__name__, exc_info=error)
+        yield json.dumps({"type": "error", "message": explain(error)}, ensure_ascii=False) + "\n"
 
 
-def transmitir(*args):
-    return StreamingResponse(correr(*args), media_type="application/x-ndjson")
+def stream_run(*args):
+    return StreamingResponse(run(*args), media_type="application/x-ndjson")
 
 
-@app.post("/api/enviar")
-def enviar(envio: Envio):
-    maquinas = {m.id: m.tipo for m in envio.maquinas}
-    cintas = {(c.desde, c.puerto): c.hasta for c in envio.cintas}
-    for (desde, puerto), hasta in cintas.items():
-        puertos = ("sale",) if desde == "entrada" else TIPOS[maquinas[desde]][1] if desde in maquinas else ()
-        if puerto not in puertos or (hasta != "salida" and hasta not in maquinas):
+@app.post("/api/send")
+def send(delivery: Delivery):
+    machines = {m.id: m.type for m in delivery.machines}
+    belts = {(c.source, c.output): c.target for c in delivery.belts}
+    for (source, output), target in belts.items():
+        outputs = ("out",) if source == "entrance" else TYPES[machines[source]][1] if source in machines else ()
+        if output not in outputs or (target != "truck" and target not in machines):
             raise HTTPException(422, "Hay una cinta mal conectada")
-    hilo = uuid.uuid4().hex
+    thread = uuid.uuid4().hex
     try:
-        grafo = construir(maquinas, cintas, envio.simulado, {m.id: m.clase for m in envio.maquinas}, memoria_de(envio.dia or hilo),
-                          {m.id: m.cupo for m in envio.maquinas}, envio.negocio.strip())
+        graph = build(machines, belts, delivery.simulated, {m.id: m.kind for m in delivery.machines}, memory_of(delivery.day or thread),
+                      {m.id: m.quota for m in delivery.machines}, delivery.business.strip())
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
-    return transmitir(grafo, {"ticket": envio.ticket or hilo, "dia": envio.dia or hilo, "cliente": envio.cliente, "mensaje": envio.mensaje, "rescatado": envio.rescatado, "idioma": envio.idioma, "negocio": envio.negocio.strip() if envio.negocio_incluido else "", "tokens": 0}, hilo)
+    return stream_run(graph, {"ticket": delivery.ticket or thread, "day": delivery.day or thread, "customer": delivery.customer, "message": delivery.message, "rescued": delivery.rescued, "language": delivery.language, "business": delivery.business.strip() if delivery.business_included else "", "tokens": 0}, thread)
 
 
-@app.post("/api/decidir")
-def decidir(decision: Decision):
-    grafo = esperando.pop(decision.hilo, None)
-    if not grafo:
+@app.post("/api/decide")
+def decide(decision: Decision):
+    graph = waiting.pop(decision.thread, None)
+    if not graph:
         raise HTTPException(404, "Ese caso ya no está en espera")
-    return transmitir(grafo, Command(resume=decision.aprobado), decision.hilo)
+    return stream_run(graph, Command(resume=decision.approved), decision.thread)
 
 
-def comprobar(c: Conexion) -> dict:
-    """Hace un pedido mínimo para ver si la clave y el modelo sirven. Devuelve los extras que acepta."""
+def check(c: Connection) -> dict:
+    """Makes a minimal request to see if the key and the model work. Returns the extras it accepts."""
     try:
-        return probar(c)
+        return try_out(c)
     except openai.NotFoundError:
         raise HTTPException(422, "El proveedor no reconoce ese modelo. Revisa el nombre. No se guardó nada") from None
     except (openai.AuthenticationError, openai.PermissionDeniedError, openai.BadRequestError, openai.UnprocessableEntityError) as error:
-        if clave_rechazada(error):
+        if key_rejected(error):
             raise HTTPException(422, "El proveedor rechazó la clave. No se guardó nada") from None
         raise HTTPException(422, "El proveedor no aceptó la solicitud. Es posible que el modelo no admita conversación. No se guardó nada") from None
     except openai.APIConnectionError:
         raise HTTPException(502, "No se pudo comprobar la clave: el proveedor no respondió. No se guardó nada") from None
     except Exception as error:
-        if sin_saldo(error):
+        if no_credit(error):
             raise HTTPException(402, "La clave es válida, pero no tiene saldo o alcanzó su límite de uso. No se guardó nada") from None
-        registro.error("Falló la comprobación: %s", type(error).__name__)  # sin detalle: puede traer la clave
+        log.error("The check failed: %s", type(error).__name__)  # no detail: it may carry the key
         raise HTTPException(502, "No se pudo comprobar la clave: respuesta inesperada del proveedor. No se guardó nada") from None
 
 
-@app.get("/api/clave")
-def ver_estado_clave():
-    return keys.estado() | {"recomendados": {id_: p.modelo for id_, p in PROVEEDORES.items()}}
+@app.get("/api/key")
+def key_status():
+    return keys.status() | {"recommended_models": {id_: p.model for id_, p in PROVIDERS.items()}}
 
 
-@app.post("/api/clave")
-def guardar_clave(nueva: ClaveNueva):
-    proveedor, clave = PROVEEDORES[nueva.proveedor], nueva.clave.get_secret_value().strip()
-    url = (nueva.url.strip() if nueva.proveedor == "otro" else proveedor.url).rstrip("/")
-    if not url_valida(url):
+@app.post("/api/key")
+def save_key(new: NewKey):
+    provider, key = PROVIDERS[new.provider], new.key.get_secret_value().strip()
+    url = (new.url.strip() if new.provider == "other" else provider.url).rstrip("/")
+    if not valid_url(url):
         raise HTTPException(422, "Dirección no válida. Debe empezar con https://")
-    modelo = nueva.modelo.strip() or proveedor.modelo
-    if not modelo:
+    model = new.model.strip() or provider.model
+    if not model:
         raise HTTPException(422, "Falta el nombre del modelo")
-    if not keys.llavero():
+    if not keys.safe_keyring():
         raise HTTPException(409, "Esta computadora no tiene un llavero cifrado. No se guardó la clave")
-    if not clave:
-        # Cambiar solo el modelo: la clave guardada se reutiliza, pero nunca para otra dirección.
+    if not key:
+        # Changing only the model: the saved key is reused, but never for another address.
         try:
-            actual = keys.leer()
-        except FaltaClave:
-            actual = None
-        if actual and (actual.proveedor, actual.url) == (nueva.proveedor, url):
-            clave = actual.clave
-        elif es_local(url):
-            clave = "local"  # una IA en esta computadora no pide clave
+            current = keys.read()
+        except MissingKey:
+            current = None
+        if current and (current.provider, current.url) == (new.provider, url):
+            key = current.key
+        elif is_local(url):
+            key = "local"  # an AI on this computer asks for no key
         else:
             raise HTTPException(422, "Falta la clave de ese proveedor")
-    elif not (8 <= len(clave) <= 300 and clave.isascii() and clave.isprintable() and " " not in clave):
+    elif not (8 <= len(key) <= 300 and key.isascii() and key.isprintable() and " " not in key):
         raise HTTPException(422, "Formato de clave no válido. Cópiala de nuevo, completa")
-    elif nueva.proveedor != "otro" and duenio_de(clave) not in (None, nueva.proveedor):
+    elif new.provider != "other" and owner_of(key) not in (None, new.provider):
         raise HTTPException(422, "La clave pertenece a otro proveedor. Revisa cuál elegiste. No se envió a ningún lugar")
-    conexion = Conexion(nueva.proveedor, url, modelo, clave)
-    conexion = replace(conexion, extras=comprobar(conexion))
-    return _con_llavero(lambda: (keys.guardar(conexion), keys.limpiar_archivo()))
+    connection = Connection(new.provider, url, model, key)
+    connection = replace(connection, extras=check(connection))
+    return _with_keyring(lambda: (keys.save(connection), keys.clear_file()))
 
 
-@app.post("/api/clave/entrar")
-def entrar(pedido: Request):
-    """Empieza el inicio de sesión en OpenRouter. La respuesta vuelve a /conectar."""
-    if not keys.llavero():
+@app.post("/api/key/login")
+def login(request: Request):
+    """Starts signing in to OpenRouter. The answer comes back to /connect."""
+    if not keys.safe_keyring():
         raise HTTPException(409, "Esta computadora no tiene un llavero cifrado. No se guardó la clave")
-    return {"url": openrouter_login.empezar(f"http://{pedido.headers['host']}/conectar")}
+    return {"url": openrouter_login.begin(f"http://{request.headers['host']}/connect")}
 
 
-@app.get("/conectar")
-def conectar(code: str = "", state: str = ""):
-    # Se vuelve al menú con una palabra, nunca con el código ni con la clave.
-    return RedirectResponse(f"/?conexion={_conectar(code, state)}", 303)
+@app.get("/connect")
+def connect(code: str = "", state: str = ""):
+    # It goes back to the menu with one word, never with the code or the key.
+    return RedirectResponse(f"/?connection={_connect(code, state)}", 303)
 
 
-def _conectar(codigo: str, estado: str) -> str:
-    if not codigo:
-        return "cancelada"
+def _connect(code: str, state: str) -> str:
+    if not code:
+        return "cancelled"
     try:
-        clave = openrouter_login.terminar(codigo, estado)
-        if not clave:
-            return "vencida"
-        proveedor = PROVEEDORES["openrouter"]
-        conexion, resultado = Conexion("openrouter", proveedor.url, proveedor.modelo, clave), "lista"
+        key = openrouter_login.finish(code, state)
+        if not key:
+            return "expired"
+        provider = PROVIDERS["openrouter"]
+        connection, result = Connection("openrouter", provider.url, provider.model, key), "linked"
         try:
-            conexion = replace(conexion, extras=comprobar(conexion))
+            connection = replace(connection, extras=check(connection))
         except HTTPException as error:
             if error.status_code != 402:
-                return "fallo"
-            resultado = "sinsaldo"  # la cuenta es válida: se guarda y anda cuando cargue saldo
-        _con_llavero(lambda: (keys.guardar(conexion), keys.limpiar_archivo()))
-        return resultado
+                return "failure"
+            result = "nocredit"  # the account is valid: it is saved and will work once it has credit
+        _with_keyring(lambda: (keys.save(connection), keys.clear_file()))
+        return result
     except Exception as error:
-        registro.error("Falló el inicio de sesión: %s", type(error).__name__)  # sin detalle: puede traer la clave
-        return "fallo"
+        log.error("Signing in failed: %s", type(error).__name__)  # no detail: it may carry the key
+        return "failure"
 
 
-@app.post("/api/clave/mover")
-def mover_clave():
-    return _con_llavero(keys.mover_al_llavero)
+@app.post("/api/key/move")
+def move_key():
+    return _with_keyring(keys.move_to_keyring)
 
 
-@app.delete("/api/clave")
-def borrar_clave():
-    return _con_llavero(keys.borrar)
+@app.delete("/api/key")
+def delete_key():
+    return _with_keyring(keys.delete)
 
 
-def _con_llavero(accion):
+def _with_keyring(action):
     try:
-        accion()
-    except FaltaClave as error:
+        action()
+    except MissingKey as error:
         raise HTTPException(409, str(error)) from None
     except (KeyringError, OSError):
         raise HTTPException(500, "El llavero no respondió. Comprueba que esté desbloqueado") from None
-    return ver_estado_clave()
+    return key_status()
 
 
 @app.get("/")
-def inicio():
+def home():
     return FileResponse(WEB / "index.html")
 
 
@@ -333,5 +333,5 @@ app.mount("/web", StaticFiles(directory=WEB), name="web")
 
 
 def main():
-    print(f"\n  Fábrica lista en http://localhost:{PUERTO}\n")
-    uvicorn.run(app, host="127.0.0.1", port=PUERTO, log_level="warning")
+    print(f"\n  Factory ready at http://localhost:{PORT}\n")
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

@@ -1,48 +1,48 @@
-// Arrastrar ventanas y paneles: con el mouse, desde cualquier parte que no sea un control; con el dedo, desde el título (el resto es para deslizar).
-const CONTROL = "button, a, input, select, textarea, label, summary, pre, [role=button]", TITULO = ".cabeza, .titulo, h2";
-const lugar = new WeakMap(); // cuánto se corrió cada una de su lugar original, en píxeles de pantalla
+// Dragging windows and panels: with the mouse, from anywhere that isn't a control; with a finger, from the title (the rest is for scrolling).
+const CONTROL = "button, a, input, select, textarea, label, summary, pre, [role=button]", TITLE = ".head, .title, h2";
+const offsets = new WeakMap(); // how far each one moved from its original place, in screen pixels
 
-// La deja en ese lugar, sin que el título se pierda fuera de la pantalla.
-function poner(v, x, y) {
+// Leaves it in that place, without losing the title off the screen.
+function place(v, x, y) {
   const r = v.getBoundingClientRect(); if (!r.width) return;
-  const antes = lugar.get(v) ?? { x: 0, y: 0 }, z = Number(document.body.style.getPropertyValue("--z")) || 1;
+  const before = offsets.get(v) ?? { x: 0, y: 0 }, z = Number(document.body.style.getPropertyValue("--z")) || 1;
   const m = v.matches("dialog") ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : v.offsetParent.getBoundingClientRect();
-  const barra = v.matches("dialog") ? 0 : parseFloat(getComputedStyle(v).getPropertyValue("--abajo")) || 0; // la de abajo taparía el título
-  const izq = r.left - antes.x, arriba = r.top - antes.y, entre = (n, a, b) => Math.max(a, Math.min(n, b));
-  if (x) x = entre(x, m.left + 90 - r.width - izq, m.right - 90 - izq);
-  if (y) y = entre(y, Math.min(0, m.top - arriba), Math.max(0, m.bottom - barra - 50 - arriba));
-  lugar.set(v, { x, y }); v.style.translate = `${x / z}px ${y / z}px`;
+  const bar = v.matches("dialog") ? 0 : parseFloat(getComputedStyle(v).getPropertyValue("--bottom-bar")) || 0; // the bottom bar would cover the title
+  const baseLeft = r.left - before.x, baseTop = r.top - before.y, clamp = (n, a, b) => Math.max(a, Math.min(n, b));
+  if (x) x = clamp(x, m.left + 90 - r.width - baseLeft, m.right - 90 - baseLeft);
+  if (y) y = clamp(y, Math.min(0, m.top - baseTop), Math.max(0, m.bottom - bar - 50 - baseTop));
+  offsets.set(v, { x, y }); v.style.translate = `${x / z}px ${y / z}px`;
 }
 
-export function hacerArrastrables(ventanas) {
-  const acomodar = (v) => { const l = lugar.get(v); if (l) poner(v, l.x, l.y); };
-  const mira = new ResizeObserver((cambios) => cambios.forEach((c) => acomodar(c.target))); // al abrirse o cambiar de tamaño
-  addEventListener("resize", () => ventanas.forEach(acomodar));
-  for (const v of ventanas) {
-    mira.observe(v);
-    let desde = null, movida = false;
+export function makeDraggable(windows) {
+  const settle = (v) => { const l = offsets.get(v); if (l) place(v, l.x, l.y); };
+  const watcher = new ResizeObserver((changes) => changes.forEach((c) => settle(c.target))); // when it opens or changes size
+  addEventListener("resize", () => windows.forEach(settle));
+  for (const v of windows) {
+    watcher.observe(v);
+    let from = null, moved = false;
     v.addEventListener("pointerdown", (e) => {
       const r = v.getBoundingClientRect(), z = r.width / v.offsetWidth;
-      const adentro = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; // afuera es el fondo oscuro
-      const barra = e.target.clientWidth && e.target.scrollHeight > e.target.clientHeight && e.clientX > e.target.getBoundingClientRect().left + e.target.clientWidth * z;
-      if (e.button || !adentro || barra || e.target.closest(CONTROL) || (e.pointerType !== "mouse" && !e.target.closest(TITULO))) return;
-      const l = lugar.get(v) ?? { x: 0, y: 0 }; desde = { x: e.clientX - l.x, y: e.clientY - l.y, px: e.clientX, py: e.clientY }; movida = false;
+      const within = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; // outside is the dark backdrop
+      const bar = e.target.clientWidth && e.target.scrollHeight > e.target.clientHeight && e.clientX > e.target.getBoundingClientRect().left + e.target.clientWidth * z;
+      if (e.button || !within || bar || e.target.closest(CONTROL) || (e.pointerType !== "mouse" && !e.target.closest(TITLE))) return;
+      const l = offsets.get(v) ?? { x: 0, y: 0 }; from = { x: e.clientX - l.x, y: e.clientY - l.y, px: e.clientX, py: e.clientY }; moved = false;
     });
-    // Se escucha en toda la página: un movimiento rápido sale de la ventana antes de que empiece a seguirlo.
+    // Listened to on the whole page: a fast move leaves the window before it starts following.
     addEventListener("pointermove", (e) => {
-      if (!desde) return;
-      if (!movida && Math.hypot(e.clientX - desde.px, e.clientY - desde.py) < 4) return;
-      if (!movida) { movida = true; v.setPointerCapture(e.pointerId); v.classList.add("arrastrando"); }
-      poner(v, e.clientX - desde.x, e.clientY - desde.y);
+      if (!from) return;
+      if (!moved && Math.hypot(e.clientX - from.px, e.clientY - from.py) < 4) return;
+      if (!moved) { moved = true; v.setPointerCapture(e.pointerId); v.classList.add("dragging"); }
+      place(v, e.clientX - from.x, e.clientY - from.y);
     });
-    const soltar = () => {
-      if (!desde) return;
-      desde = null; v.classList.remove("arrastrando"); if (!movida) return;
-      // Soltar después de arrastrar no es un clic: sin esto, la ventana se cerraría.
-      const frenar = (e) => { e.stopPropagation(); e.preventDefault(); };
-      addEventListener("click", frenar, { capture: true, once: true }); setTimeout(() => removeEventListener("click", frenar, true));
+    const release = () => {
+      if (!from) return;
+      from = null; v.classList.remove("dragging"); if (!moved) return;
+      // Releasing after a drag isn't a click: without this, the window would close.
+      const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+      addEventListener("click", swallow, { capture: true, once: true }); setTimeout(() => removeEventListener("click", swallow, true));
     };
-    addEventListener("pointerup", soltar); addEventListener("pointercancel", soltar);
-    v.addEventListener("close", () => { lugar.delete(v); v.style.translate = ""; }); // las que tapan el juego vuelven al centro; los paneles se quedan donde los dejaste
+    addEventListener("pointerup", release); addEventListener("pointercancel", release);
+    v.addEventListener("close", () => { offsets.delete(v); v.style.translate = ""; }); // the ones that cover the game go back to the center; panels stay where you left them
   }
 }

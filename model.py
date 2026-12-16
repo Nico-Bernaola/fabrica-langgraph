@@ -1,53 +1,53 @@
-"""El modelo de IA que usan las máquinas, sea del proveedor que sea."""
+"""The AI model the machines use, whichever the provider."""
 
 import openai
 from langchain_openai import ChatOpenAI
 from langchain_openai.chat_models.base import BaseChatOpenAI
 
-import keys
 import compressor
-from keys import Conexion
-from providers import PROVEEDORES
+import keys
+from keys import Connection
+from providers import PROVIDERS
 
-# Lugar para que piense un modelo que no acepta responder sin razonar. Esos tokens también se cobran.
-MARGEN = 2000
+# Room to think for a model that won't answer without reasoning. Those tokens are charged too.
+MARGIN = 2000
 
 
-def _armar(c: Conexion, extras: dict, max_tokens: int, url: str, cliente=None, **opciones) -> BaseChatOpenAI:
-    razona = extras.get("reasoning_effort") != "none" and "extra_body" not in extras
-    # OpenAI pide el tope con un nombre nuevo (max_completion_tokens); el viejo lo entienden todos los demás.
-    clase = ChatOpenAI if c.proveedor == "openai" else BaseChatOpenAI
-    return clase(
-        model=c.modelo,
+def _build(c: Connection, extras: dict, max_tokens: int, url: str, client=None, **options) -> BaseChatOpenAI:
+    reasons = extras.get("reasoning_effort") != "none" and "extra_body" not in extras
+    # OpenAI asks for the cap under a new name (max_completion_tokens); everyone else understands the old one.
+    kind = ChatOpenAI if c.provider == "openai" else BaseChatOpenAI
+    return kind(
+        model=c.model,
         base_url=url,
-        http_client=cliente,
-        api_key=c.clave,
-        max_tokens=max_tokens + (MARGEN if razona else 0),  # techo de gasto por respuesta
+        http_client=client,
+        api_key=c.key,
+        max_tokens=max_tokens + (MARGIN if reasons else 0),  # spending ceiling per reply
         use_responses_api=False,
-        **{"timeout": 30, "max_retries": 2, "stream_usage": True, **opciones},
+        **{"timeout": 30, "max_retries": 2, "stream_usage": True, **options},
         **extras,
     )
 
 
-def crear_modelo(max_tokens: int = 600) -> BaseChatOpenAI:
-    c = keys.leer()
-    # Una clave puesta a mano en .env no pasó por probar(): se supone la primera forma.
-    extras = c.extras if c.extras is not None else PROVEEDORES[c.proveedor].sin_razonar[0]
-    url, cliente = compressor.conexion(c.url)
-    return _armar(c, extras, max_tokens, url, cliente)
+def create_model(max_tokens: int = 600) -> BaseChatOpenAI:
+    c = keys.read()
+    # A key typed by hand in .env didn't go through try_out(): the first form is assumed.
+    extras = c.extras if c.extras is not None else PROVIDERS[c.provider].no_reasoning[0]
+    url, client = compressor.connection(c.url)
+    return _build(c, extras, max_tokens, url, client)
 
 
-def probar(c: Conexion) -> dict:
-    """Hace un pedido mínimo, directo al proveedor, y devuelve los extras que acepta.
+def try_out(c: Connection) -> dict:
+    """Makes a minimal request, straight to the provider, and returns the extras it accepts.
 
-    Deja pasar los errores de openai: quien llama decide qué decir.
+    Lets openai errors through: the caller decides what to say.
     """
-    intentos = [*PROVEEDORES[c.proveedor].sin_razonar, {}]
-    for extras in intentos:
+    attempts = [*PROVIDERS[c.provider].no_reasoning, {}]
+    for extras in attempts:
         try:
-            _armar(c, extras, 16, c.url, timeout=25, max_retries=0).invoke("ok")
+            _build(c, extras, 16, c.url, timeout=25, max_retries=0).invoke("ok")
             return extras
         except (openai.BadRequestError, openai.UnprocessableEntityError):
-            if extras == intentos[-1]:
+            if extras == attempts[-1]:
                 raise
-    raise AssertionError("no se llega acá")
+    raise AssertionError("unreachable")
