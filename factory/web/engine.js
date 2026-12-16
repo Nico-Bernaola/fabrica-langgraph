@@ -101,8 +101,10 @@ const MACHINES = {
 const MAX_STEPS = 12, waiting = new Map();
 // The same events as the server: one per machine that finishes.
 function* run(c) {
-  while (c.at !== "truck") {
+  for (;;) {
+    // LangGraph looks at the limit first: arriving with the last allowed step also counts as a cycle.
     if (c.steps >= MAX_STEPS) { forget(c.memory, c.state.ticket); return yield { type: "error", message: "El mensaje entró en un ciclo y LangGraph lo detuvo" }; }
+    if (c.at === "truck") break;
     const m = c.machines.get(c.at); let changes;
     if (m.type === "person") {
       if (c.approved === undefined) { const thread = crypto.randomUUID(); waiting.set(thread, c); return yield { type: "pause", thread }; }
