@@ -33,7 +33,7 @@ The game is in Spanish and English. Switch languages in the menu or in Settings.
 ## Modes
 
 - **Tutorial:** you build your first factory step by step, with simulated AI. If you haven't started the levels, your factory comes with you to level 2.
-- **Play:** three levels and a free mode, with real AI. It needs a key from your AI provider and spends tokens.
+- **Play:** 20 levels and a free mode, with real AI. Each level teaches one thing: looking up data, asking a person, stopping copies, fixing a broken factory, spending less AI. It needs a key from your AI provider and spends tokens.
 - **Play without AI:** the same levels with simulated AI. It shares its progress with “Play”.
 - **Sandbox:** every machine, no goals, and random customers. It starts with simulated AI; switch to yours at the top.
 
@@ -118,7 +118,7 @@ It keeps the last 50 in your browser, even if you close the game.
 
 The **Info board** machine adds a text to each message with what anyone may know about your business: opening hours, shipping, payments, products. It uses no AI and doesn't reply: it gives the Writer context. It goes anywhere before the Writer, and you click it to edit the text. If a message doesn't pass through it, the Writer doesn't know the business. There is a single text, even if you place several.
 
-It is available in free mode and in the sandbox. The three levels don't need it: there the Writer already has the text, and you edit it there. For data that changes often, such as stock, use a Finder.
+It is available in free mode and in the sandbox. Most levels don't need it: there the Writer already has the text, and you edit it there. For data that changes often, such as stock, use a Finder.
 
 If something is missing, the AI tells the customer it will check with the team, and the case is marked as **pending**: someone has to reply. Add the missing detail to the text for next time. This reduces made-up answers but doesn't remove them: anything important, such as paying, is always decided by code. With real AI, the text is sent to your provider: don't put keys or private data in it.
 

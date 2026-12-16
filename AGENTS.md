@@ -22,6 +22,7 @@ Decisions already made:
 uv run python -m factory        # the game, at http://localhost:8123
 node --check factory/web/game.js
 uv run python demo/check.py     # after changing a machine: is the online demo still the same?
+node demo/check_levels.mjs      # after changing a level or a machine: can they all still be won?
 ```
 
 The frontend has no build step. Changes in `factory/web/` show on reload; Python changes need a server restart.
@@ -37,10 +38,11 @@ The frontend has no build step. Changes in `factory/web/` show on reload; Python
 | `keys.py` | Where the connection lives (provider, address, model and key): encrypted keyring first, `.env` second |
 | `compressor.py` | Starts Headroom and provides the connection. If it fails, the game goes direct |
 | `model.py` | `create_model()`: the client for any provider. `try_out()`: checks a connection before saving it |
-| `factory/web/game.js` | Levels, simulation, drawing, controls, menu and settings |
+| `factory/web/levels.js` | The levels: goal, messages, the factory each one gives, and `problem()`, which says what went wrong |
+| `factory/web/game.js` | Simulation, drawing, controls, menu and settings |
 | `factory/web/tutorial.js` | The tutorial: its steps, its marks on the ground and when each one is done |
 | `factory/web/engine.js` | Online demo only: the simulated machines, in the browser |
-| `demo/` | `build.py` makes the online demo; `check.py` compares its machines with the real ones |
+| `demo/` | `build.py` makes the online demo; `check.py` compares its machines with the real ones; `check_levels.mjs` plays every level without a browser |
 | `factory/web/encyclopedia.js` | Each machine's texts, the cards, and the E window |
 | `factory/web/language.js` | The English translations and `tr()` |
 | `factory/web/old-saves.js` | Reading and writing what is saved in the browser, and converting saves from before the code was in English |
@@ -63,9 +65,9 @@ Machine types in the code: `entrance`, `truck`, `writer`, `sorter`, `finder`, `c
 
 Each machine returns `output`: the output the message leaves through. With one output it is a plain edge; with more, a conditional one.
 
-The browser decides whether a case went well, in `problem()` in `game.js`. The server knows nothing about levels.
+The browser decides whether a case went well, in `problem()` in `levels.js`. The server knows nothing about levels.
 
-`localStorage` has three entries: `factory` (levels), `factory-sandbox` and `factory-settings` (which includes the bar order and the language). Never the key. **Don't rename these entries, or the keyring entry `fabrica-langgraph` in `keys.py`:** players would lose their factories and their connection.
+`localStorage` has three entries: `factory` (levels: a factory for each one and which ones are completed), `factory-sandbox` and `factory-settings` (which includes the bar order and the language). Never the key. **Don't rename these entries, or the keyring entry `fabrica-langgraph` in `keys.py`:** players would lose their factories and their connection.
 
 The code used to be in Spanish, and so was what it saved. Those saves still work: `old-saves.js` converts them on reading and leaves the old entries untouched, and `keys.py` accepts the old field and variable names (`OLD_FIELDS`, `OLD_NAMES`). Renaming anything that gets saved needs the same care.
 
@@ -90,6 +92,16 @@ Once the terms are accepted, every entry to a screen with real AI shows a small 
 `POST /api/key/login` gives the address the browser goes to, and OpenRouter sends it back to `GET /connect` with a single-use code. The server exchanges it for the key, stores it in the keyring and returns to the menu with `/?connection=` and one word, never with data. The `state` and the verifier live only in memory, work once and expire after 10 minutes: don't remove them, they stop another page from connecting the game to someone else's account.
 
 If the game is ever published, this is the way: each visitor pays for their own use. To keep the rule of never receiving keys, the browser would have to do the exchange and talk to OpenRouter directly, without the key passing through a server of ours.
+
+### Levels
+
+Twenty levels in six chapters, plus free mode, all in `levels.js` (its first comment explains each field). **Each level teaches one thing, and the machine it needs is unlocked there.**
+
+- Each level keeps its own factory. The first time, it starts from the previous level's (`carry`), from a given one (`start`, some of them broken on purpose) or from empty ground. “Restart this level” goes back to that and can be undone.
+- The saved game remembers levels by `id`, not by number: levels can be added or moved without anyone losing progress. Never change an `id`. `perLevel()` in `old-saves.js` converts saves from when there were three levels and a single factory.
+- What can only be known while it happens (whether the reply left before the money, whether the Person saw the history) is recorded by `record()`.
+- With real AI, two messages can overtake each other. That is why a claim made twice is marked `same` on both: whichever arrives second is the repeated one.
+- To add a level: write it in `levels.js`, its texts in `language.js` and one way of winning it in `demo/check_levels.mjs`. The check fails if it can't be won, if it is already won on arrival or if a text has no translation.
 
 ### Tutorial
 
@@ -154,7 +166,7 @@ In every panel with a message, who writes, what they said and the reply go at th
 
 It is a single text for the whole factory (`settings.business`; empty means the example one, `BUSINESS`). The `info_board` machine adds it, with no AI: it writes `Ticket.business` and the Writer reads it later. Without passing through it, the Writer doesn't know the business. The owner asked for this, so the drawing shows where that data comes from. It replaced a switch inside the Writer.
 
-Levels with a goal don't have that machine: there the browser sends `business_included` and the message enters with the text already set. So a factory built in the levels, or saved before this change, would stop answering in free mode. `addInfoBoard()` adds the machine just once (`hasInfoBoard` in the saved game); if it is removed later, it doesn't come back.
+Most levels with a goal don't need that machine: there the browser sends `business_included` and the message enters with the text already set. The ones marked `board` do need it. So a factory built in the levels, or saved before this change, would stop answering in free mode. `addInfoBoard()` adds the machine just once (`hasInfoBoard` in the saved game); if it is removed later, it doesn't come back.
 
 The Writer records `informed` on the ticket: it says what it received, not whether the reply is true.
 
@@ -164,7 +176,7 @@ The simulated AI answers with the line about the same topic (`TOPICS`). Don't ad
 
 ### Junk messages
 
-The Sorter separates them, because it already reads every message: another AI machine would be one more call per customer. The `junk` output is optional. If it has no belt, `build()` doesn't even mention it in the instructions and everything works as before (`_with_junk()`). It doesn't appear in levels with a goal: `get outputs()` in `game.js` shows it when the Trash bin is available.
+The Sorter separates them, because it already reads every message: another AI machine would be one more call per customer. The `junk` output is optional. If it has no belt, `build()` doesn't even mention it in the instructions and everything works as before (`_with_junk()`). It only appears where the Trash bin is available: see `get outputs()` in `game.js`.
 
 `trash_bin()` has no outputs and uses no AI: the case ends there. The list lives in the browser (`trash` in `game.js`, saved with the game, at most `TRASH_MAX`) and is shared by all Trash bins. Nothing is destroyed on its own: the owner asked for this.
 
@@ -220,8 +232,8 @@ Only the Person reads the customer's history. It is deliberately not passed to t
 ## Adding a machine
 
 1. `machines.py`: the function, its entry in `TYPES` and, if it records something new, the field in `Ticket`. If it uses AI, also a version in `SIMULATED`.
-2. `server.py`: add it to the `Literal` in `Machine.type`.
-3. `game.js`: `TYPES`, `ALL` (it changes slices such as `ALL.slice(0, 4)` in the levels; new ones go at the end), the initial values of `settings.bar` (always 9 slots), the floating text in `advance()` and, if there is new data, `ticketCard()`.
+2. `server.py`: add it to the `Literal` in `Machine.type`. `levels.js`: `ALL` (new ones go at the end: the levels use slices of it) and the level where it appears.
+3. `game.js`: `TYPES`, the initial values of `settings.bar` (always 9 slots), the floating text in `advance()` and, if there is new data, `ticketCard()`.
 4. `art.js`: its drawing in `DRAWINGS` and, if there is new data, its stamp in `message()` and its icon in `field()`.
 5. `encyclopedia.js`: its page in `THINGS`, its place in `GROUPS` and the data in `FIELDS`.
 6. `language.js`: all its texts in `EN`.
@@ -232,7 +244,7 @@ An `id` is lowercase letters and underscores plus up to four digits (`cashier4`)
 
 ## Testing
 
-**There are no automated tests.** So far it has been tested by hand in the browser and with throwaway scripts.
+The only automated checks are the two in `demo/`: the levels and the copy of the machines. The rest is tested by hand in the browser and with throwaway scripts.
 
 To test without touching the real key or spending, use a separate server. Save it outside the repository and run it from the root with `uv run python path/to/file.py`:
 
@@ -258,7 +270,7 @@ machines.create_model = forbidden
 uvicorn.run(server.app, host="127.0.0.1", port=8125, log_level="warning")
 ```
 
-What to check after a change: the tutorial from start to finish, the three levels without AI, both languages, that a badly built factory loses, the Person (approve and reject), the E window, a console without errors, a 375 px width, and the interface size at 60% and 120%.
+What to check after a change: the tutorial from start to finish, several levels without AI (one given, one built from scratch), both languages, that a badly built factory loses, the Person (approve and reject), the E window, a console without errors, a 375 px width, and the interface size at 60% and 120%.
 
 ## Problem log
 
@@ -288,10 +300,10 @@ None of this has been started:
 
 - Signing in with a real OpenRouter account. It was tested against an imitation.
 - Playing with real OpenAI, Anthropic and Google keys. The connection was tested with made-up keys and the rest with a simulated provider.
-- Automated tests for `build()`, the server's protections and the levels.
-- More levels: loops, several agents, memory across conversations, and retries.
+- Automated tests for `build()` and the server's protections.
+- Playing the twenty levels with real AI: they were played with simulated AI only.
+- Levels that need new machines: loops on purpose (write, review, rewrite), several agents, memory across conversations, and retries.
 - Real identity: today the player chooses who writes. Before using real orders, money or customers, it has to come from a session or from the channel (a WhatsApp number), and the server has to set it.
 - Blocking people who send junk: when destroying a message in the Trash bin, a person can flag the sender, and on the third flag they are stopped at the Entrance, before any AI is spent. It was left for a real service: here customers are made up and players would block themselves. Flags are always set by a person, never by the AI; they expire (after 30 days, for example), the block can be undone, and the identity comes from the channel.
 - A daily spending cap for the whole factory. The Limiter stops one person, not many at once or someone who changes numbers. Meanwhile, the brake is the spending limit on the provider's account.
-- A level with a troll, to teach the Limiter.
 - Offering it as a service would need a different design: users, keys per customer, spending limits, a database for waiting cases, and monitoring. The current server is not the starting point for publishing.

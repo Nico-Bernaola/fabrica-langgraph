@@ -119,8 +119,8 @@ function take(type) { const { place } = context(type); if (place) { $("encyclope
 // With a mouse: hovering shows the page and a click takes the machine. With a finger: a tap shows it and the button takes it.
 function list() {
   $("enc-list").replaceChildren(...GROUPS.flatMap(([title, types]) => [h("h3", { textContent: title }), h("div", { className: "slots" }, ...types.map((t) => {
-    const { locked, appears } = context(t), b = h("button", { type: "button", className: locked ? "locked" : "" }, icon(t, 52), h("span", { textContent: locked ? appears : THINGS[t].name }));
-    b.dataset.type = t; b.setAttribute("aria-label", tr(THINGS[t].name) + (locked ? ", " + tr("se desbloquea en el {}", appears.toLowerCase()) : "")); let touch = false;
+    const { locked, absent, appears } = context(t), b = h("button", { type: "button", className: locked ? "locked" : "" }, icon(t, 52), h("span", { textContent: locked && !absent ? appears : THINGS[t].name }));
+    b.dataset.type = t; b.setAttribute("aria-label", tr(THINGS[t].name) + (locked ? ", " + (absent ? tr("no disponible en este nivel") : tr("se desbloquea en el {}", appears.toLowerCase())) : "")); let touch = false;
     b.onpointerdown = (e) => (touch = e.pointerType !== "mouse");
     b.onclick = () => { clearTimeout(delay); if (touch || !take(t)) { show(t); focusCurrent(); } touch = false; };
     b.onpointerenter = (e) => { if (e.pointerType === "mouse") { clearTimeout(delay); delay = setTimeout(show, 90, t); } }; b.onpointerleave = () => clearTimeout(delay);
@@ -134,7 +134,7 @@ function show(type) {
   const d = $("enc-detail");
   d.replaceChildren(...[
     h("h3", { className: "title", textContent: x.name }),
-    info.locked && h("p", { className: "soft", textContent: tr("Bloqueada: se desbloquea en el {}.", info.appears.toLowerCase()) }),
+    info.locked && h("p", { className: "soft", textContent: info.absent ? "No está disponible en este nivel." : tr("Bloqueada: se desbloquea en el {}.", info.appears.toLowerCase()) }),
     h("div", { className: "intro" }, h("span", { className: "slot big" }, icon(type, 92)), h("p", { textContent: x.about })),
     recipe(x),
     (x.time || x.outputs) && table([x.time && ["Usa IA", x.ai ? "Sí (tanque celeste)" : "No"], x.time && ["Tiempo", x.time], x.spend && ["Gasto", x.spend], ...(type === "finder" ? Object.values(KINDS).map((c) => [tr("Clase «{}»", tr(c.kind)), c.about]) : []), ...(x.outputs ?? []).map(([s, q]) => [tr("Salida «{}»", tr(s)), q]), info.appears && ["Aparece en", info.appears]]),
