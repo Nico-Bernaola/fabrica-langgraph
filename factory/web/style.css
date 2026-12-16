@@ -2,7 +2,7 @@
 @font-face { font-family: "Overpass Mono"; src: url(fonts/overpass-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 300 700; }
 :root { color-scheme: dark; --plate: #35322f; --hollow: #24211f; --light: #57524c; --shadow: #171513; --text: #f3e9d8; --soft: #beb19d; --orange: #ffa024; --green: #7ccf5b; --red: #ff7a62; }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--light) transparent; }
-[hidden] { display: none !important; }
+[hidden], .demo [data-only=local], body:not(.demo) [data-only=demo] { display: none !important; }
 body { margin: 0; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--plate); color: var(--text); font: 500 16px/1.4 Overpass, system-ui, sans-serif; overflow: hidden; }
 button, input { font: inherit; color: inherit; }
 h2, p, ul { margin: 0; padding: 0; }

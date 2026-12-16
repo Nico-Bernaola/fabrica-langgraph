@@ -21,6 +21,7 @@ Decisions already made:
 ```bash
 uv run python -m factory        # the game, at http://localhost:8123
 node --check factory/web/game.js
+uv run python demo/check.py     # after changing a machine: is the online demo still the same?
 ```
 
 The frontend has no build step. Changes in `factory/web/` show on reload; Python changes need a server restart.
@@ -38,6 +39,8 @@ The frontend has no build step. Changes in `factory/web/` show on reload; Python
 | `model.py` | `create_model()`: the client for any provider. `try_out()`: checks a connection before saving it |
 | `factory/web/game.js` | Levels, simulation, drawing, controls, menu and settings |
 | `factory/web/tutorial.js` | The tutorial: its steps, its marks on the ground and when each one is done |
+| `factory/web/engine.js` | Online demo only: the simulated machines, in the browser |
+| `demo/` | `build.py` makes the online demo; `check.py` compares its machines with the real ones |
 | `factory/web/encyclopedia.js` | Each machine's texts, the cards, and the E window |
 | `factory/web/language.js` | The English translations and `tr()` |
 | `factory/web/old-saves.js` | Reading and writing what is saved in the browser, and converting saves from before the code was in English |
@@ -97,7 +100,14 @@ If the game is ever published, this is the way: each visitor pays for their own 
 - Time stops by itself on the first reply so the message can be opened (`tick()`), and Ana's message is lost on purpose: it teaches how to find what is missing.
 - Start is disabled except in the steps that ask for it (`ready`).
 - On finishing, `leaveTutorial()` copies the factory to the levels and starts at level 2, only if nothing had been built there. Otherwise the saved game isn't touched.
-- `settings.tutorial` only decides which menu button is green.
+
+### Online demo
+
+GitHub Pages only serves files, so the demo has no Python: `engine.js` repeats the simulated part of `machines.py` and gives the same events as the server. **There is no real AI and no place to type a key: that would break the rule of never receiving keys.** Its content policy doesn't let it connect anywhere.
+
+- `demo/build.py` copies `factory/web/` and adds the class `demo` to `<body>`. `data-only="local"` and `data-only="demo"` in `index.html` say what shows in each one. Paths inside `factory/web/` are relative because the demo lives in a subfolder.
+- **A machine changed in `machines.py` has to be changed in `engine.js` too.** `demo/check.py` runs random factories through both and shows any difference.
+- To publish: build into an empty folder and push that folder's content to the branch that Pages serves. Nothing else from the repository goes there.
 
 ### Languages
 

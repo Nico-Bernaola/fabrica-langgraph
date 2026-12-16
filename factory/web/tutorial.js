@@ -1,9 +1,9 @@
 // The tutorial: a small factory of its own, with simulated AI, that the player builds one step at a time.
 // No step is a screen to read: each one ends when the player does it. Steps are worked out from what is built, not
 // counted, so undoing or removing something goes back to the right one by itself.
-import { T, label, machine as drawMachine } from "/web/art.js";
-import { h } from "/web/encyclopedia.js";
-import { tr } from "/web/language.js";
+import { T, label, machine as drawMachine } from "./art.js";
+import { h } from "./encyclopedia.js";
+import { tr } from "./language.js";
 
 const $ = (id) => document.getElementById(id);
 const MESSAGES = [

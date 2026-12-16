@@ -5,6 +5,10 @@ const EN = {
   "Fábrica": "Factory", "Entrada": "Entrance", "Camión": "Truck", "Redactor": "Writer", "Clasificador": "Sorter", "Buscador": "Finder", "Caja": "Cashier", "Persona": "Person", "Filtro": "Filter", "Papelera": "Trash bin", "Información": "Info board", "Límite": "Limiter", "Cinta": "Belt", "Mensaje": "Message",
   "consulta": "question", "reclamo": "claim", "basura": "junk", "sí": "yes", "no": "no", "nuevo": "new", "repetido": "repeated", "pasa": "pass", "excedido": "over limit",
 
+  // Online demo
+  "Tres niveles para aprender jugando.": "Three levels to learn by playing.", "Todas las máquinas, sin objetivos.": "Every machine, no goals.", "Sonido, pantalla e idioma.": "Sound, display and language.",
+  "Versión de prueba: la IA es simulada y sus respuestas son fijas. Lo que escribes no sale de tu navegador.": "Demo version: the AI is simulated and its replies are fixed. What you type stays in your browser.",
+
   // Tutorial
   "Tutorial": "Tutorial",
   "Arma tu primera fábrica paso a paso. Sin clave y sin costo.": "Build your first factory step by step. No key needed, costs nothing.",

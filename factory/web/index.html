@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fábrica</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23302e2c'/%3E%3Cpath d='M9 7l10 9-10 9' fill='none' stroke='%23ffa024' stroke-width='6'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="web/style.css">
 </head>
 <body>
 <header>
   <button id="go-menu" type="button">Menú</button>
   <nav id="levels" aria-label="Niveles"></nav>
   <p id="goal" role="status"></p>
-  <div id="ai-mode" role="group" aria-label="Tipo de IA" hidden><button type="button" data-real="">IA simulada</button><button type="button" data-real="1">IA real</button></div>
+  <div id="ai-mode" data-only="local" role="group" aria-label="Tipo de IA" hidden><button type="button" data-real="">IA simulada</button><button type="button" data-real="1">IA real</button></div>
   <div class="meter"><b id="delivered">0/0</b><span>resueltos</span></div>
   <div class="meter"><b id="cost">0</b><span>tokens de IA por cliente</span></div>
 </header>
@@ -56,12 +56,14 @@
   <div>
     <h1>Fábrica</h1>
     <p>Construye con máquinas y cintas un asistente que atienda a los clientes.</p>
+    <button type="button" id="play" class="main" data-only="local"><b>Jugar</b><span></span></button>
+    <button type="button" id="play-demo" class="main" data-only="demo"><b>Jugar</b><span>Tres niveles para aprender jugando.</span></button>
     <button type="button" id="tutorial"><b>Tutorial</b><span>Arma tu primera fábrica paso a paso. Sin clave y sin costo.</span></button>
-    <button type="button" id="play"><b>Jugar</b><span></span></button>
-    <button type="button" id="play-no-ai"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
-    <button type="button" id="sandbox"><b>Sandbox</b><span>Todas las máquinas, sin objetivos. Con IA simulada o la tuya.</span></button>
+    <button type="button" id="play-no-ai" data-only="local"><b>Jugar sin IA</b><span>Los mismos niveles con IA simulada. Sin clave y sin costo.</span></button>
+    <button type="button" id="sandbox"><b>Sandbox</b><span data-only="local">Todas las máquinas, sin objetivos. Con IA simulada o la tuya.</span><span data-only="demo">Todas las máquinas, sin objetivos.</span></button>
     <button type="button" class="open-encyclopedia"><b>Enciclopedia</b><span>Qué hace cada máquina y cómo se usa.</span></button>
-    <button type="button" id="open-settings"><b>Ajustes</b><span>Sonido, pantalla y tu IA.</span></button>
+    <button type="button" id="open-settings"><b>Ajustes</b><span data-only="local">Sonido, pantalla y tu IA.</span><span data-only="demo">Sonido, pantalla e idioma.</span></button>
+    <p data-only="demo">Versión de prueba: la IA es simulada y sus respuestas son fijas. Lo que escribes no sale de tu navegador.</p>
   </div>
 </section>
 
@@ -116,7 +118,7 @@
       </dl>
     </details>
   </section>
-  <section id="key-section">
+  <section id="key-section" data-only="local">
     <h3>Tu IA</h3>
     <p id="key-status" role="status">Revisando…</p>
     <div id="ai-login">
@@ -166,6 +168,6 @@
   <p id="terms-status" role="status"></p>
   <div class="row"><button type="button" id="terms-no">Cancelar</button><button type="button" id="terms-turn-off" class="no">Desactivar IA real</button><button type="button" id="terms-yes" class="yes"></button></div>
 </dialog>
-<script type="module" src="/web/game.js"></script>
+<script type="module" src="web/game.js"></script>
 </body>
 </html>

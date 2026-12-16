@@ -1,10 +1,11 @@
-import { T, label, beltBase, field, pointAt, arrows, bubble, machine as paintMachine, message as drawMessage, ground, trace } from "/web/art.js";
-import { openEncyclopedia, tooltip as showTooltip, KINDS, thing, h, icon, fieldIcon, viewing, paintStatus, setupEncyclopedia, recipe, hideTooltip } from "/web/encyclopedia.js";
-import { LANGUAGES, numberLocale, setLanguage, tr } from "/web/language.js";
-import { eraseSaved, readSaved, writeSaved } from "/web/old-saves.js";
-import { setVolume, playSound } from "/web/sound.js";
-import { createTutorial } from "/web/tutorial.js";
-import { makeDraggable } from "/web/windows.js";
+import { T, label, beltBase, field, pointAt, arrows, bubble, machine as paintMachine, message as drawMessage, ground, trace } from "./art.js";
+import { openEncyclopedia, tooltip as showTooltip, KINDS, thing, h, icon, fieldIcon, viewing, paintStatus, setupEncyclopedia, recipe, hideTooltip } from "./encyclopedia.js";
+import { LANGUAGES, numberLocale, setLanguage, tr } from "./language.js";
+import { decide, send } from "./engine.js";
+import { eraseSaved, readSaved, writeSaved } from "./old-saves.js";
+import { setVolume, playSound } from "./sound.js";
+import { createTutorial } from "./tutorial.js";
+import { makeDraggable } from "./windows.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -87,7 +88,7 @@ function problem(m, level) {
 /* ---------- Game state ---------- */
 let machines = [], belts = [], number = 1, level = 0, passed = 0;
 let mode = "menu"; // menu, tutorial, campaign or sandbox
-let withAI = true; // the levels can be played with real or simulated AI; progress is the same
+let withAI = !document.body.classList.contains("demo"); // the levels can be played with real or simulated AI; progress is the same
 let sandboxAI = false; // the sandbox always starts with simulated AI: spending is decided each time
 const isSimulated = () => mode === "tutorial" || !(mode === "sandbox" ? sandboxAI : withAI);
 const current = () => (mode === "sandbox" ? SANDBOX : mode === "tutorial" ? TUTORIAL : LEVELS[level]);
@@ -274,7 +275,10 @@ function removeMachine(m) {
 }
 
 /* ---------- Running the factory ---------- */
+// The online demo has no server: the machines run in the browser, with simulated AI. `demo/build.py` sets the class.
+const DEMO = document.body.classList.contains("demo");
 async function* readLines(url, payload, signal) {
+  if (DEMO) return yield* (url === "/api/send" ? send : decide)(payload);
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal });
   if (!r.ok) { const { detail } = await r.json().catch(() => ({})); throw new Error(tr(typeof detail === "string" ? detail : "La fábrica no aceptó el mensaje")); }
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = "";
@@ -437,7 +441,7 @@ function leaveTutorial() {
   withAI = false; enter("campaign");
 }
 function showGraduation() {
-  settings.tutorial = true; saveSettings(); const panel = $("result"), row = (a, b) => h("div", {}, h("dt", { textContent: a }), h("dd", { textContent: b }));
+  const panel = $("result"), row = (a, b) => h("div", {}, h("dt", { textContent: a }), h("dd", { textContent: b }));
   panel.replaceChildren(h("h2", { textContent: "¡Tutorial completado!" }), h("p", { textContent: "Ana ya tiene respuesta, pero todavía no su dinero. De eso se trata el nivel 2." }),
     h("h4", { textContent: "Lo que usaste, en LangGraph" }), h("dl", { className: "table" }, row("Una máquina", "Un nodo"), row("Una cinta", "Una arista"), row("Lo que lleva el mensaje", "El estado"), row("Las salidas del Clasificador", "Una arista condicional")),
     h("p", { className: "soft", textContent: "Presiona Código para ver tu fábrica en Python, o E para conocer las demás máquinas." }),
@@ -938,7 +942,6 @@ const script = (m) => [["sorter", { type: m.claim ? "claim" : "question", output
 
 function paintMenu() {
   let p = 0; try { p = readSaved("factory")?.passed ?? 0; } catch { /* damaged save: starts from zero */ }
-  const isNew = !p && !settings.tutorial; $("tutorial").classList.toggle("main", isNew); $("play").classList.toggle("main", !isNew); // the green one is where to start
   $("play").lastChild.textContent = p >= 3 ? tr("3 niveles completados. Usa IA real.") : p ? tr("Continuar en el nivel {}. Usa IA real.", p + 1) : tr("Tres niveles para aprender jugando. Usa IA real.");
 }
 function goToMenu() {
@@ -955,7 +958,7 @@ function enter(which) {
 // Every time you enter a screen with real AI, unless you asked not to see it again.
 function warnAI() { $("ai-notice-never").checked = false; $("ai-notice").hidden = !settings.warnAI || mode === "menu" || isSimulated(); }
 $("tutorial").onclick = () => enter("tutorial");
-$("play-no-ai").onclick = () => { withAI = false; enter("campaign"); };
+$("play-demo").onclick = $("play-no-ai").onclick = () => { withAI = false; enter("campaign"); };
 $("play").onclick = () => requestAI("campaign");
 for (const b of $("ai-mode").children) b.onclick = () => { if (b.dataset.real) return sandboxAI || requestAI("sandbox"); sandboxAI = false; lastCases = []; refresh(); };
 // Real AI spends the player's money: first they accept the terms and then, if needed, connect their own.
@@ -1078,7 +1081,7 @@ async function returnFromOpenRouter() {
   const dest = sessionStorage.getItem("ai-destination"); sessionStorage.removeItem("ai-destination"); if (outcome === "linked") aiDestination = dest;
   history.replaceState(null, "", "/"); await openSettings(); keyNotice(RETURN[outcome], outcome === "linked"); $("key-section").scrollIntoView();
 }
-async function openSettings() { disarm(); keyNotice(""); $("erase-progress").textContent = tr("Borrar niveles y sandbox"); $("settings").showModal(); try { paintKey(await keyRequest()); } catch { keyNotice("No hay conexión con el servidor del juego."); } }
+async function openSettings() { disarm(); keyNotice(""); $("erase-progress").textContent = tr("Borrar niveles y sandbox"); $("settings").showModal(); if (DEMO) return; try { paintKey(await keyRequest()); } catch { keyNotice("No hay conexión con el servidor del juego."); } }
 $("open-settings").onclick = openSettings; $("close-settings").onclick = () => $("settings").close();
 $("settings").onclose = () => { $("new-key").value = ""; disarm(); const dest = aiDestination; aiDestination = null; if (dest && connection && connection.where !== "missing") useAI(dest); };
 

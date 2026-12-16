@@ -1,6 +1,6 @@
 // What each thing in the factory is: hover tooltip, machine window and encyclopedia.
-import { field, piece } from "/web/art.js";
-import { tr } from "/web/language.js";
+import { field, piece } from "./art.js";
+import { tr } from "./language.js";
 
 const $ = (id) => document.getElementById(id);
 // Translates only textContent. Anything passed as a loose child is translated beforehand.
