@@ -641,14 +641,13 @@ function refresh() {
   $("levels").firstChild.textContent = levelName(level); $("goal").textContent = tr(hint());
   const all = run?.all ?? lastCases, finishedCases = all.filter((m) => m.finished);
   const learning = mode === "tutorial"; if (learning) tutorial.paint();
-  $("levels").hidden = !!n.random || learning; $("ai-mode").hidden = $("how-many").hidden = !n.random; $("cost").parentElement.hidden = (!!n.random && isSimulated()) || learning;
-  for (const b of $("ai-mode").children) { b.setAttribute("aria-pressed", !!b.dataset.real === sandboxAI); b.disabled = !!run; }
+  $("levels").hidden = !!n.random || learning; $("ai-mode").hidden = learning; $("how-many").hidden = !n.random; $("cost").parentElement.hidden = (isSimulated() && !n.max && !n.ai) || learning;
+  for (const b of $("ai-mode").children) b.setAttribute("aria-pressed", !!b.dataset.real !== isSimulated());
   $("message").placeholder = tr(n.random ? "Escribe un mensaje o déjalo vacío para mensajes al azar" : "Escribe un mensaje de cliente");
   $("delivered").parentElement.hidden = !!n.free || learning;
   $("delivered").textContent = `${finishedCases.filter((m) => !m.problem).length}/${n.messages?.length ?? 1}`;
   const tokens = all.length ? Math.round(all.reduce((s, m) => s + m.tokens, 0) / all.length) : 0;
-  $("cost").textContent = isSimulated() ? tr("Simulada") : tokens.toLocaleString(numberLocale());
-  $("cost").nextElementSibling.textContent = tr(isSimulated() ? "IA sin costo" : "tokens de IA por cliente");
+  $("cost").textContent = tokens.toLocaleString(numberLocale()); $("cost").nextElementSibling.textContent = tr("tokens de IA por cliente");
   if (n.max) { $("cost").textContent = `${machines.length - 2}/${n.max}`; $("cost").nextElementSibling.textContent = tr("máquinas"); }
   if (n.ai) { $("cost").textContent = `${aiUses(all)}/${n.ai}`; $("cost").nextElementSibling.textContent = tr("usos de IA"); }
   $("cost").classList.toggle("over", (!!n.max && machines.length - 2 > n.max) || (!!n.ai && aiUses(all) > n.ai));
@@ -972,7 +971,12 @@ function warnAI() { $("ai-notice-never").checked = false; $("ai-notice").hidden 
 $("tutorial").onclick = () => enter("tutorial");
 $("play-demo").onclick = $("play-no-ai").onclick = () => { withAI = false; enter("campaign"); };
 $("play").onclick = () => requestAI("campaign");
-for (const b of $("ai-mode").children) b.onclick = () => { if (b.dataset.real) return sandboxAI || requestAI("sandbox"); sandboxAI = false; lastCases = []; refresh(); };
+for (const b of $("ai-mode").children) b.onclick = () => { if (!b.dataset.real === isSimulated()) return; if (b.dataset.real) requestAI(mode); else switchAI(false); };
+// Changes the AI without leaving the screen. Whatever was running stops: it was using the other one.
+function switchAI(real) {
+  stopRun(); if (mode === "sandbox") sandboxAI = real; else withAI = real;
+  lastCases = []; $("result").hidden = true; refresh(); warnAI();
+}
 // Real AI spends the player's money: first they accept the terms and then, if needed, connect their own.
 const TERMS = 2; // raise it if they change: they are asked for again
 let aiDestination = null; // where to go on to once it is connected
@@ -986,11 +990,9 @@ async function requestAI(dest) {
   aiDestination = dest; await openSettings(); $("key-section").scrollIntoView(); if (connection?.keyring) keyNotice("Conecta tu IA. Al cerrar Ajustes, sigues donde estabas.", true);
 }
 function useAI(dest, justRead = false) {
-  if (dest === "campaign") { withAI = true; enter(dest); }
-  else {
-    if (mode !== "sandbox") enter("sandbox");
-    sandboxAI = true; lastCases = []; $("amount").value = 1; refresh(); warnAI(); // one at a time, to avoid overspending by accident
-  }
+  if (mode !== dest) { if (dest === "campaign") withAI = true; enter(dest); }
+  if (dest === "sandbox") $("amount").value = 1; // one at a time, to avoid overspending by accident
+  switchAI(true);
   if (justRead) $("ai-notice").hidden = true; // they just read the same thing, in full
 }
 function readTerms(c, readOnly = false) {
@@ -1005,7 +1007,7 @@ function readTerms(c, readOnly = false) {
 $("terms-yes").onclick = () => $("terms").close("yes"); $("terms-no").onclick = () => $("terms").close("no");
 $("show-terms").onclick = () => readTerms(connection, true);
 // Switches to the simulated one without leaving the screen. The connection stays saved: it is deleted in Settings.
-$("terms-turn-off").onclick = () => { $("terms").close("no"); stopRun(); if (mode === "sandbox") sandboxAI = false; else withAI = false; lastCases = []; notify("IA real desactivada. Ahora usas IA simulada, sin costo."); };
+$("terms-turn-off").onclick = () => { $("terms").close("no"); switchAI(false); notify("IA real desactivada. Ahora usas IA simulada, sin costo."); };
 $("ai-notice-never").onchange = (e) => { settings.warnAI = !e.target.checked; saveSettings(); applySettings(); };
 $("ai-notice-close").onclick = $("ai-notice-ok").onclick = $("ai-notice").onanimationend = () => { $("ai-notice").hidden = true; };
 $("ai-notice-more").onclick = async () => { $("ai-notice").hidden = true; readTerms(await keyRequest().catch(() => null), true); };

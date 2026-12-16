@@ -83,6 +83,8 @@ Recommended models age: check them on each provider's page.
 
 Every path to real AI goes through `requestAI()` in `game.js`: it shows the terms once (`TERMS` is their version: raise it if they change), and if no connection exists it opens Settings and continues on its own when that closes. When the game opens, the sandbox starts with simulated AI (`sandboxAI`), and on switching to real AI it sends one message at a time, to avoid accidental spending.
 
+The selector at the top (`#ai-mode`) switches between simulated and real AI on every screen except the tutorial, also while the factory is running: `switchAI()` stops what was running. It must always be visible: the owner got stuck in real AI when it only appeared in the sandbox.
+
 Once the terms are accepted, every entry to a screen with real AI shows a small notice (`warnAI()`, `#ai-notice`), also when coming back from the menu. Its checkbox turns it off and Settings brings it back (`settings.warnAI`). The notice leaves on its own after 8 seconds and waits while the mouse is over it. Its button opens the terms in read-only mode, with “Turn off real AI”: it switches to simulated and keeps the connection saved.
 
 **Whoever made the game never receives anyone's keys: the owner asked for this.** Each person runs the game on their own computer, and the key stays in their system's keyring. Don't add any server of our own that keys pass through. The terms are a plain-language notice; no lawyer has reviewed them.

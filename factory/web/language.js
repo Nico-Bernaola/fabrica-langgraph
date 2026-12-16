@@ -212,7 +212,7 @@ const EN = {
   "Selecciónala para leer los mensajes de los clientes.": "Click it to read what customers say and where they come from.", "Selecciónalo para leer todas las entregas.": "Click it to read everything it delivered.",
 
   // Bar, meters and controls
-  "Simulada": "Simulated", "IA sin costo": "AI, costs nothing", "tokens de IA por cliente": "AI tokens per customer", "resueltos": "solved",
+  "tokens de IA por cliente": "AI tokens per customer", "resueltos": "solved",
   "Escribe un mensaje o déjalo vacío para mensajes al azar": "Write a message, or leave it empty for random customers", "Escribe un mensaje de cliente": "Write as if you were a customer",
   "{} en la mano": "{} in hand", "para soltar": "to drop", "Detener": "Stop", "Enviar": "Send", "Iniciar": "Start", "Código": "Code", "Tiempo": "Time", "Pausa": "Pause", "Velocidad normal": "Normal speed", "En pausa": "Paused", "Espacio": "Space", "Pausar o continuar": "Pause or resume", "Al azar": "Random", "Menú": "Menu", "Niveles": "Levels",
   "Detén la fábrica para usarla": "Stop the factory to use it", "Clic o tecla {} para tomarla": "Click or press {} to take it",
